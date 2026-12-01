@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useRef, useState } from 'react'
-import { Coins, QrCode } from 'lucide-react'
 import {
   SUBSCRIPTIONS,
   type SubscriptionCategory,
@@ -55,11 +54,11 @@ export default function HomePage() {
         />
       </main>
 
-      {/* Clean, balanced 5-column white footer matching video 00:27 */}
+      {/* Clean, balanced white footer */}
       <footer className="border-t border-[#E6EAF0] bg-white">
         <div className="mx-auto max-w-7xl px-4 pb-8 pt-11 sm:px-6 sm:pt-14 lg:px-8">
-          <div className="grid grid-cols-1 gap-9 lg:grid-cols-12 lg:gap-8">
-            {/* Brand & Accepted Payments */}
+          <div className="grid grid-cols-1 gap-9 lg:grid-cols-12 lg:gap-10">
+            {/* Brand Summary */}
             <div className="lg:col-span-4">
               <a
                 href="#top"
@@ -74,30 +73,19 @@ export default function HomePage() {
                 </span>
               </a>
               <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-[#52637A]">
-                Toko langganan digital untuk AI Tools, Design & Creative, dan Entertainment dengan
-                pembayaran praktis via QRIS & Crypto.
+                Toko langganan digital untuk AI Tools, Design & Creative, dan Entertainment dalam
+                satu tempat yang praktis.
               </p>
-
-              <div className="mt-5">
-                <p className="text-xs font-bold text-[#0B1E3D]">Metode Pembayaran</p>
-                <div className="mt-2.5 flex flex-wrap gap-2">
-                  {['QRIS', 'USDT TRC-20', 'USDT BEP-20', 'USDC Base'].map((method) => (
-                    <span
-                      key={method}
-                      className="rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] px-2.5 py-1 text-[11px] font-bold text-[#0F3D91]"
-                    >
-                      {method}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              <p className="font-mono-num mt-3 text-xs font-semibold text-[#0F3D91]">
+                corebit.my.id
+              </p>
             </div>
 
-            {/* 4 Evenly-Spaced Link Columns (2x2 on mobile, 4-col on sm/lg) */}
+            {/* 4 Evenly-Aligned Link Columns (4 items each for crisp horizontal baseline) */}
             <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4 lg:col-span-8">
               <div>
                 <h3 className="text-sm font-extrabold text-[#0B1E3D]">Kategori</h3>
-                <ul className="mt-3.5 space-y-2 text-[13px] text-[#52637A]">
+                <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
                   {(['AI Tools', 'Design & Creative', 'Entertainment'] as const).map((cat) => (
                     <li key={cat}>
                       <button
@@ -117,30 +105,17 @@ export default function HomePage() {
                       Paket Bundle
                     </a>
                   </li>
-                  <li>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setActiveCategory('ALL')
-                        scrollToCatalog()
-                      }}
-                      className="transition-colors hover:text-[#0F3D91]"
-                    >
-                      Semua Paket
-                    </button>
-                  </li>
                 </ul>
               </div>
 
               <div>
                 <h3 className="text-sm font-extrabold text-[#0B1E3D]">Populer</h3>
-                <ul className="mt-3.5 space-y-2 text-[13px] text-[#52637A]">
+                <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
                   {[
                     ['claude-pro-1m', 'Claude Pro'],
                     ['chatgpt-plus-1m', 'ChatGPT Plus'],
                     ['gemini-pro-1m', 'Gemini AI Pro'],
                     ['canva-pro-1m', 'Canva Pro'],
-                    ['netflix-4k-1m', 'Netflix 4K'],
                   ].map(([id, label]) => (
                     <li key={id}>
                       <button
@@ -160,7 +135,7 @@ export default function HomePage() {
 
               <div>
                 <h3 className="text-sm font-extrabold text-[#0B1E3D]">Layanan</h3>
-                <ul className="mt-3.5 space-y-2 text-[13px] text-[#52637A]">
+                <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
                   <li>
                     <a href="#katalog-lengkap" className="transition-colors hover:text-[#0F3D91]">
                       Pakai Email Sendiri
@@ -172,13 +147,13 @@ export default function HomePage() {
                     </a>
                   </li>
                   <li>
-                    <a href="#flash-deal" className="transition-colors hover:text-[#0F3D91]">
-                      Promo Claude Pro
+                    <a href="#cara-aktif" className="transition-colors hover:text-[#0F3D91]">
+                      Cek Stok Otomatis
                     </a>
                   </li>
                   <li>
-                    <a href="#cara-aktif" className="transition-colors hover:text-[#0F3D91]">
-                      Bayar QRIS & Crypto
+                    <a href="#flash-deal" className="transition-colors hover:text-[#0F3D91]">
+                      Promo Claude Pro
                     </a>
                   </li>
                 </ul>
@@ -186,7 +161,7 @@ export default function HomePage() {
 
               <div>
                 <h3 className="text-sm font-extrabold text-[#0B1E3D]">Info Toko</h3>
-                <ul className="mt-3.5 space-y-2 text-[13px] text-[#52637A]">
+                <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
                   <li>
                     <a href="#top" className="transition-colors hover:text-[#0F3D91]">
                       Beranda
@@ -198,11 +173,11 @@ export default function HomePage() {
                     </a>
                   </li>
                   <li>
-                    <a href="#paket-bundle" className="transition-colors hover:text-[#0F3D91]">
-                      Paket Bundle
+                    <a href="#cara-aktif" className="transition-colors hover:text-[#0F3D91]">
+                      Keunggulan
                     </a>
                   </li>
-                  <li className="pt-0.5 text-xs font-semibold text-[#0F3D91]">
+                  <li className="text-xs font-semibold text-[#0F3D91]">
                     Promo: <span className="font-mono-num">COREBIT10</span>
                   </li>
                 </ul>
@@ -210,19 +185,10 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Bottom Bar (matches video 00:27 horizontal split) */}
-          <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-[#E6EAF0] pt-5 pb-[env(safe-area-inset-bottom)] text-xs text-[#64748B] sm:flex-row sm:items-center">
-            <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#475569]">
-                <QrCode className="h-3.5 w-3.5 text-[#0F3D91]" aria-hidden="true" />
-                QRIS CoreBit Store
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#475569]">
-                <Coins className="h-3.5 w-3.5 text-[#0F3D91]" aria-hidden="true" />
-                Crypto USDT & USDC
-              </span>
-            </div>
-            <p className="text-[#64748B]">© 2026 CoreBit Digital Products</p>
+          {/* Clean Bottom Bar */}
+          <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-[#E6EAF0] pt-5 pb-[env(safe-area-inset-bottom)] text-xs text-[#64748B] sm:flex-row sm:items-center">
+            <p className="font-medium text-[#475569]">CoreBit Digital Products</p>
+            <p>© 2026 CoreBit · Semua hak dilindungi</p>
           </div>
         </div>
       </footer>

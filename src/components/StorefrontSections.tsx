@@ -4,8 +4,8 @@ import React, { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowRight,
-  CreditCard,
   Headphones,
+  Layers,
   Mail,
   PackageCheck,
   QrCode,
@@ -538,8 +538,8 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
               Layanan Langganan Terbaik & Aman di CoreBit
             </h2>
             <p className="mt-3 text-xs leading-relaxed text-[#143B75] sm:text-sm">
-              Bisa pakai email sendiri atau dibuatkan akun baru siap pakai, dengan pembayaran praktis
-              via QRIS atau Crypto.
+              Pilih paket satuan atau bundle hemat, pakai email sendiri atau dibuatkan akun baru
+              siap pakai dalam satu platform praktis.
             </p>
           </div>
 
@@ -552,14 +552,14 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
                 desc: 'Pilih pakai email pribadi milikmu atau dibuatkan akun baru siap pakai via WhatsApp.',
               },
               {
-                icon: <CreditCard className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
-                title: 'QRIS & Crypto Instan',
-                desc: 'Mendukung QRIS CoreBit Store semua e-wallet/m-banking serta Crypto USDT & USDC.',
+                icon: <Layers className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
+                title: 'Paket Lengkap & Bundle',
+                desc: 'Tersedia 14+ layanan AI, desain, dan hiburan serta paket bundle hemat dalam satu keranjang.',
               },
               {
                 icon: <PackageCheck className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
                 title: 'Cek Stok Otomatis',
-                desc: 'Setelah unggah bukti bayar, sistem langsung cek ketersediaan stok dan mengunci slot.',
+                desc: 'Setelah unggah bukti transaksi, sistem langsung cek ketersediaan stok dan mengunci slot.',
               },
               {
                 icon: <Headphones className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
