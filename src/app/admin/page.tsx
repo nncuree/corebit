@@ -3,23 +3,19 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import Link from 'next/link'
 import {
-  CheckCircle2,
+  Check,
   Clock,
   ExternalLink,
   Image as ImageIcon,
   Loader2,
   Lock,
   LogOut,
-  Mail,
   MessageCircle,
   Minus,
-  Package,
   Plus,
   RefreshCw,
-  UserPlus,
   Wallet,
   X,
-  XCircle,
 } from 'lucide-react'
 import { formatRupiah, SUBSCRIPTIONS } from '@/data/subscriptions'
 import { ServiceLogo } from '@/components/ServiceLogo'
@@ -88,7 +84,7 @@ export default function AdminDashboardPage() {
         setData(json)
       }
     } catch {
-      // Ignore transient network errors during poll
+      // Ignore transient poll errors
     } finally {
       if (!silent) setLoadingOrders(false)
     }
@@ -110,7 +106,6 @@ export default function AdminDashboardPage() {
       })
   }, [fetchAdminData])
 
-  // Auto-poll live orders every 3 seconds while logged in
   useEffect(() => {
     if (!authenticated) return
     const timer = window.setInterval(() => {
@@ -171,22 +166,19 @@ export default function AdminDashboardPage() {
           note: notesByRef[orderRef] || '',
         }),
       })
-      const json = (await res.json().catch(() => ({}))) as {
-        error?: string
-        order?: OrderRecord
-      }
+      const json = (await res.json().catch(() => ({}))) as { error?: string }
       if (!res.ok) {
         setActionFeedback(json.error || 'Gagal memperbarui status order.')
         return
       }
       setActionFeedback(
         action === 'APPROVE'
-          ? `Order #${orderRef} dikonfirmasi dan stok langsung dikunci.`
-          : `Order #${orderRef} ditolak dan dana pembeli otomatis masuk Saldo CoreBit.`,
+          ? `Order #${orderRef} dikonfirmasi.`
+          : `Order #${orderRef} ditolak, dana masuk Saldo pembeli.`,
       )
       await fetchAdminData(true)
     } catch {
-      setActionFeedback('Gagal terhubung ke server saat menyimpan keputusan.')
+      setActionFeedback('Gagal terhubung ke server.')
     } finally {
       setActionBusyRef(null)
     }
@@ -210,8 +202,8 @@ export default function AdminDashboardPage() {
 
   if (!authChecked) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] text-[#0B1E3D]">
-        <Loader2 className="h-7 w-7 animate-spin text-[#0F3D91]" aria-hidden="true" />
+      <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA]">
+        <Loader2 className="h-6 w-6 animate-spin text-[#0F3D91]" aria-hidden="true" />
       </div>
     )
   }
@@ -219,25 +211,25 @@ export default function AdminDashboardPage() {
   if (!authenticated) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] p-4">
-        <div className="w-full max-w-sm rounded-3xl bg-white p-7 shadow-[0_12px_36px_-16px_rgba(15,23,42,0.14)]">
+        <div className="w-full max-w-xs rounded-2xl border border-[#E6EAF0] bg-white p-6 shadow-sm">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#0F3D91] text-sm font-extrabold text-[#7DD3FC]">
+            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F3D91] text-xs font-extrabold text-[#7DD3FC]">
               CB
             </span>
             <div>
-              <h1 className="text-lg font-extrabold text-[#0B1E3D]">CoreBit Admin</h1>
-              <p className="text-xs text-[#64748B]">Panel Konfirmasi Pembayaran & Stok</p>
+              <h1 className="text-base font-extrabold text-[#0B1E3D]">CoreBit Admin</h1>
+              <p className="text-[11px] text-[#64748B]">Konfirmasi Pembayaran & Stok</p>
             </div>
           </div>
 
-          <form onSubmit={(e) => void handleLogin(e)} className="mt-6 space-y-4">
+          <form onSubmit={(e) => void handleLogin(e)} className="mt-5 space-y-3.5">
             <div>
-              <label htmlFor="admin-pin" className="mb-1.5 block text-xs font-bold text-[#0B1E3D]">
+              <label htmlFor="admin-pin" className="mb-1 block text-xs font-bold text-[#0B1E3D]">
                 PIN Admin
               </label>
               <div className="relative">
                 <Lock
-                  className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]"
+                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]"
                   aria-hidden="true"
                 />
                 <input
@@ -247,14 +239,14 @@ export default function AdminDashboardPage() {
                   autoFocus
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
-                  placeholder="Masukkan PIN admin"
-                  className="min-h-[46px] w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] pl-10 pr-4 text-sm text-[#0B1E3D]"
+                  placeholder="Masukkan PIN"
+                  className="min-h-[42px] w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] pl-9 pr-3 text-sm text-[#0B1E3D]"
                 />
               </div>
             </div>
 
             {loginError && (
-              <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+              <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
                 {loginError}
               </p>
             )}
@@ -262,15 +254,15 @@ export default function AdminDashboardPage() {
             <button
               type="submit"
               disabled={loggingIn}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 rounded-full bg-[#0F3D91] text-sm font-extrabold text-white transition-colors hover:bg-[#092966] disabled:opacity-60"
+              className="flex min-h-[42px] w-full items-center justify-center gap-2 rounded-full bg-[#0F3D91] text-xs font-extrabold text-white hover:bg-[#092966] disabled:opacity-60"
             >
               {loggingIn && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-              Masuk Dashboard
+              Masuk
             </button>
 
-            <div className="pt-1 text-center">
-              <Link href="/" className="text-xs font-semibold text-[#52637A] hover:text-[#0F3D91]">
-                Kembali ke Toko CoreBit
+            <div className="text-center">
+              <Link href="/" className="text-[11px] font-semibold text-[#64748B] hover:text-[#0F3D91]">
+                Kembali ke Toko
               </Link>
             </div>
           </form>
@@ -298,27 +290,26 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="min-h-screen bg-[#F7F8FA] text-[#0B1E3D]">
-      {/* Sticky Top Admin Bar */}
-      <header className="sticky top-0 z-30 bg-[#0F3D91] text-white shadow-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      {/* Slim Sticky Admin Header */}
+      <header className="sticky top-0 z-30 bg-[#0F3D91] text-white">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#7DD3FC] text-sm font-extrabold text-[#08214D]">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#7DD3FC] text-xs font-extrabold text-[#08214D]">
               CB
             </span>
-            <div>
-              <p className="text-sm font-extrabold leading-tight sm:text-base">CoreBit Admin</p>
-              <p className="flex items-center gap-1.5 text-[11px] text-sky-100">
-                <span className="inline-block h-2 w-2 rounded-full bg-emerald-400" />
-                Live sinkron otomatis
-              </p>
-            </div>
+            <span className="text-sm font-extrabold">CoreBit Admin</span>
+            <span className="hidden items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-sky-100 sm:inline-flex">
+              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+              Live
+            </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5">
             <button
               type="button"
               onClick={() => void fetchAdminData(false)}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-xs font-bold text-white hover:bg-white/20"
+              aria-label="Refresh pesanan"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20"
             >
               <RefreshCw
                 className={`h-3.5 w-3.5 ${loadingOrders ? 'animate-spin' : ''}`}
@@ -328,7 +319,7 @@ export default function AdminDashboardPage() {
             </button>
             <Link
               href="/"
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white/10 px-3.5 text-xs font-bold text-white hover:bg-white/20"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20"
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Toko</span>
@@ -336,7 +327,7 @@ export default function AdminDashboardPage() {
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-white px-3.5 text-xs font-bold text-[#0F3D91] hover:bg-[#EAF3FD]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-xs font-bold text-[#0F3D91] hover:bg-[#EAF3FD]"
             >
               <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Keluar</span>
@@ -345,79 +336,73 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-        {/* KPI Row */}
-        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div
-            className={`rounded-2xl p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] ${
-              summary.pendingCount > 0 ? 'bg-[#0F3D91] text-white' : 'bg-white text-[#0B1E3D]'
-            }`}
-          >
+      <main className="mx-auto max-w-5xl space-y-4 px-4 py-5 sm:px-6">
+        {/* Compact Single-Bar Summary Strip */}
+        <div className="grid grid-cols-2 divide-y divide-[#EEF2F6] overflow-hidden rounded-2xl border border-[#E6EAF0] bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="px-4 py-3">
+            <p className="text-[11px] font-medium text-[#64748B]">Menunggu</p>
             <p
-              className={`text-xs font-semibold ${
-                summary.pendingCount > 0 ? 'text-sky-100' : 'text-[#64748B]'
+              className={`font-mono-num mt-0.5 text-lg font-extrabold ${
+                summary.pendingCount > 0 ? 'text-[#0F3D91]' : 'text-[#0B1E3D]'
               }`}
             >
-              Menunggu Konfirmasi
+              {summary.pendingCount}
             </p>
-            <p className="font-mono-num mt-1.5 text-2xl font-extrabold">{summary.pendingCount}</p>
           </div>
-
-          <div className="rounded-2xl bg-white p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)]">
-            <p className="text-xs font-semibold text-[#64748B]">Terkonfirmasi</p>
-            <p className="font-mono-num mt-1.5 text-2xl font-extrabold text-[#0369A1]">
+          <div className="px-4 py-3">
+            <p className="text-[11px] font-medium text-[#64748B]">Terkonfirmasi</p>
+            <p className="font-mono-num mt-0.5 text-lg font-extrabold text-[#0369A1]">
               {summary.approvedCount}
             </p>
           </div>
-
-          <div className="rounded-2xl bg-white p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)]">
-            <p className="text-xs font-semibold text-[#64748B]">Ditolak (Masuk Saldo)</p>
-            <p className="font-mono-num mt-1.5 text-2xl font-extrabold text-amber-700">
+          <div className="px-4 py-3">
+            <p className="text-[11px] font-medium text-[#64748B]">Masuk Saldo</p>
+            <p className="font-mono-num mt-0.5 text-lg font-extrabold text-amber-700">
               {summary.rejectedCount}
             </p>
           </div>
-
-          <div className="rounded-2xl bg-white p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)]">
-            <p className="text-xs font-semibold text-[#64748B]">Total Terkonfirmasi</p>
-            <p className="font-mono-num mt-1.5 truncate text-xl font-extrabold text-[#0B1E3D] sm:text-2xl">
+          <div className="px-4 py-3">
+            <p className="text-[11px] font-medium text-[#64748B]">Omzet</p>
+            <p className="font-mono-num mt-0.5 truncate text-lg font-extrabold text-[#0B1E3D]">
               {formatRupiah(summary.confirmedRevenue)}
             </p>
           </div>
         </div>
 
+        {/* Inline Toast Feedback */}
         {actionFeedback && (
-          <div className="flex items-center justify-between gap-2 rounded-2xl border border-[#7DD3FC] bg-[#E8F3FF] px-4 py-3 text-xs font-bold text-[#0F3D91]">
+          <div className="flex items-center justify-between gap-2 rounded-xl border border-[#C5DCF7] bg-[#EFF6FF] px-3.5 py-2 text-xs font-semibold text-[#0F3D91]">
             <span>{actionFeedback}</span>
             <button
               type="button"
               onClick={() => setActionFeedback('')}
-              aria-label="Tutup notifikasi"
+              aria-label="Tutup pesan"
               className="rounded-full p-1 hover:bg-white/70"
             >
-              <X className="h-4 w-4" aria-hidden="true" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
           </div>
         )}
 
-        {/* Filter Tabs */}
-        <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1">
+        {/* Slim Filter Tabs */}
+        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
           {(
             [
               ['PENDING', `Menunggu (${summary.pendingCount})`],
-              ['ALL', `Semua Order (${summary.totalOrders})`],
-              ['APPROVED', `Terkonfirmasi (${summary.approvedCount})`],
+              ['ALL', `Semua (${summary.totalOrders})`],
+              ['APPROVED', `Sukses (${summary.approvedCount})`],
               ['REJECTED', `Masuk Saldo (${summary.rejectedCount})`],
-              ['STOCK', 'Kelola Stok'],
+              ['STOCK', 'Stok'],
             ] as const
           ).map(([id, label]) => (
             <button
               key={id}
               type="button"
               onClick={() => setTab(id)}
-              className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-bold transition-colors ${
+              className={`h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-colors ${
                 tab === id
-                  ? 'bg-[#0F3D91] text-white shadow-xs'
-                  : 'bg-white text-[#475569] shadow-[0_1px_4px_rgba(15,23,42,0.06)] hover:text-[#0F3D91]'
+                  ? 'bg-[#0F3D91] text-white'
+                  : 'border border-[#E6EAF0] bg-white text-[#475569] hover:text-[#0F3D91]'
               }`}
             >
               {label}
@@ -425,292 +410,233 @@ export default function AdminDashboardPage() {
           ))}
         </div>
 
-        {/* Orders View */}
+        {/* Compact Order List */}
         {tab !== 'STOCK' ? (
           visibleOrders.length === 0 ? (
-            <div className="rounded-3xl bg-white px-6 py-14 text-center shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)]">
-              <Clock className="mx-auto h-9 w-9 text-[#94A3B8]" aria-hidden="true" />
-              <p className="mt-3 text-sm font-extrabold text-[#0B1E3D]">
+            <div className="rounded-2xl border border-[#E6EAF0] bg-white px-5 py-10 text-center">
+              <Clock className="mx-auto h-7 w-7 text-[#94A3B8]" aria-hidden="true" />
+              <p className="mt-2 text-xs font-bold text-[#0B1E3D]">
                 {tab === 'PENDING'
-                  ? 'Belum ada pembayaran yang menunggu konfirmasi'
-                  : 'Belum ada data pesanan pada kategori ini'}
-              </p>
-              <p className="mt-1 text-xs text-[#64748B]">
-                Pesanan baru dari halaman checkout akan muncul otomatis di sini dalam beberapa
-                detik.
+                  ? 'Belum ada pembayaran menunggu konfirmasi'
+                  : 'Belum ada data pesanan'}
               </p>
             </div>
           ) : (
-            <div className="space-y-4">
+            <div className="divide-y divide-[#EEF2F6] overflow-hidden rounded-2xl border border-[#E6EAF0] bg-white">
               {visibleOrders.map((order) => {
                 const isPending = order.status === 'PENDING_ADMIN'
                 const isApproved = order.status === 'APPROVED'
                 const busy = actionBusyRef === order.orderRef
 
                 return (
-                  <article
-                    key={order.orderRef}
-                    className={`overflow-hidden rounded-3xl bg-white p-5 shadow-[0_4px_18px_-8px_rgba(15,23,42,0.08)] sm:p-6 ${
-                      isPending ? 'ring-2 ring-[#0F3D91]/25' : ''
-                    }`}
-                  >
-                    {/* Order Top Bar */}
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#F1F5F9] pb-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono-num text-sm font-extrabold text-[#0B1E3D]">
-                          #{order.orderRef}
-                        </span>
-                        <span
-                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${
-                            isPending
-                              ? 'bg-amber-100 text-amber-800'
-                              : isApproved
-                                ? 'bg-[#E0F2FE] text-[#0369A1]'
-                                : 'bg-rose-100 text-rose-800'
-                          }`}
-                        >
-                          {isPending
-                            ? 'Menunggu Konfirmasi'
-                            : isApproved
-                              ? 'Terkonfirmasi'
-                              : 'Ditolak -> Masuk Saldo'}
-                        </span>
-                        <span className="rounded-full bg-[#F1F5F9] px-2.5 py-0.5 text-[11px] font-bold text-[#475569]">
-                          {order.paymentMethod === 'CRYPTO'
-                            ? `Crypto ${order.cryptoNetwork || 'TRC20'}`
-                            : order.paymentMethod === 'BALANCE'
-                              ? 'Saldo CoreBit'
-                              : 'QRIS'}
-                        </span>
-                        <span className="text-[11px] text-[#64748B]">
-                          {formatTime(order.createdAt)}
-                        </span>
-                      </div>
-                      <p className="font-mono-num text-lg font-extrabold text-[#0F3D91]">
-                        {formatRupiah(order.totalAmount)}
-                      </p>
-                    </div>
+                  <div key={order.orderRef} className="p-3.5 sm:px-5 sm:py-4">
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      {/* Left: Small Proof Thumb + Compact Order Info */}
+                      <div className="flex min-w-0 items-start gap-3">
+                        {order.proof?.previewDataUrl ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setZoomedProof({
+                                url: order.proof!.previewDataUrl!,
+                                label: `Bukti #${order.orderRef} (${order.proof!.fileName})`,
+                              })
+                            }
+                            title="Klik untuk perbesar bukti"
+                            className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#DCE8F8] bg-[#F8FAFC]"
+                          >
+                            <img
+                              src={order.proof.previewDataUrl}
+                              alt={`Bukti #${order.orderRef}`}
+                              className="h-full w-full object-cover transition-transform group-hover:scale-105"
+                            />
+                            <span className="absolute inset-0 flex items-center justify-center bg-[#0B1E3D]/35 opacity-0 transition-opacity group-hover:opacity-100">
+                              <ImageIcon className="h-4 w-4 text-white" aria-hidden="true" />
+                            </span>
+                          </button>
+                        ) : (
+                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#0F3D91]">
+                            <Wallet className="h-5 w-5" aria-hidden="true" />
+                          </span>
+                        )}
 
-                    {/* Order Body Grid */}
-                    <div className="mt-4 grid grid-cols-1 gap-5 lg:grid-cols-12">
-                      {/* Left: Buyer Info + Items */}
-                      <div className="space-y-4 lg:col-span-7">
-                        <div className="grid grid-cols-1 gap-2.5 rounded-2xl bg-[#F8FAFC] p-3.5 text-xs sm:grid-cols-2">
-                          <div>
-                            <p className="text-[11px] font-semibold text-[#64748B]">Pembeli</p>
-                            <p className="mt-0.5 font-extrabold text-[#0B1E3D]">
+                        <div className="min-w-0 flex-1 space-y-1">
+                          {/* Row 1: Ref + Status + Method + Time */}
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-mono-num text-xs font-extrabold text-[#0B1E3D]">
+                              #{order.orderRef}
+                            </span>
+                            <span
+                              className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                                isPending
+                                  ? 'bg-amber-100 text-amber-800'
+                                  : isApproved
+                                    ? 'bg-[#E0F2FE] text-[#0369A1]'
+                                    : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {isPending
+                                ? 'Menunggu'
+                                : isApproved
+                                  ? 'Terkonfirmasi'
+                                  : 'Masuk Saldo'}
+                            </span>
+                            <span className="rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-bold text-[#475569]">
+                              {order.paymentMethod === 'CRYPTO'
+                                ? order.cryptoNetwork || 'Crypto'
+                                : order.paymentMethod === 'BALANCE'
+                                  ? 'Saldo'
+                                  : 'QRIS'}
+                            </span>
+                            <span className="text-[11px] text-[#94A3B8]">
+                              {formatTime(order.createdAt)}
+                            </span>
+                          </div>
+
+                          {/* Row 2: Items Summary */}
+                          <p className="truncate text-xs font-bold text-[#0B1E3D]">
+                            {order.items
+                              .map((it) => `${it.name} (${it.durationLabel}) x${it.quantity}`)
+                              .join(', ')}
+                          </p>
+
+                          {/* Row 3: Buyer + WA + Account Option */}
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#52637A]">
+                            <span className="font-semibold text-[#0B1E3D]">
                               {order.customerName}
-                            </p>
+                            </span>
                             <a
                               href={formatWaLink(order.customerWhatsapp, order.orderRef)}
                               target="_blank"
                               rel="noreferrer"
-                              className="mt-1 inline-flex items-center gap-1 font-mono-num text-[11px] font-bold text-[#0369A1] hover:underline"
+                              className="inline-flex items-center gap-1 font-mono-num font-semibold text-[#0369A1] hover:underline"
                             >
-                              <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                              <MessageCircle className="h-3 w-3" aria-hidden="true" />
                               {order.customerWhatsapp}
                             </a>
-                          </div>
-
-                          <div>
-                            <p className="text-[11px] font-semibold text-[#64748B]">Opsi Akun</p>
-                            <p className="mt-0.5 inline-flex items-center gap-1.5 font-bold text-[#0B1E3D]">
-                              {order.accountMode === 'OWN_EMAIL' ? (
-                                <>
-                                  <Mail className="h-3.5 w-3.5 text-[#0F3D91]" aria-hidden="true" />
-                                  Email Sendiri
-                                </>
-                              ) : (
-                                <>
-                                  <UserPlus
-                                    className="h-3.5 w-3.5 text-[#0F3D91]"
-                                    aria-hidden="true"
-                                  />
-                                  Dibuatkan Akun Baru
-                                </>
-                              )}
-                            </p>
-                            {order.accountMode === 'OWN_EMAIL' && order.customerEmail && (
-                              <p className="mt-0.5 truncate text-[11px] font-semibold text-[#475569]">
-                                {order.customerEmail}
-                              </p>
-                            )}
-                            {order.accountMode === 'MANAGED_ACCOUNT' && order.preferredNote && (
-                              <p className="mt-0.5 text-[11px] text-[#475569]">
-                                Catatan: {order.preferredNote}
-                              </p>
+                            <span>
+                              {order.accountMode === 'OWN_EMAIL'
+                                ? `Email: ${order.customerEmail || '-'}`
+                                : 'Akun Baru'}
+                            </span>
+                            {order.proof?.referenceNote && (
+                              <span className="text-[#475569]">
+                                Ref: <strong className="text-[#0B1E3D]">{order.proof.referenceNote}</strong>
+                              </span>
                             )}
                           </div>
-                        </div>
-
-                        {/* Items & Live Stock */}
-                        <div className="space-y-2">
-                          <p className="text-xs font-extrabold text-[#0B1E3D]">
-                            Paket Dipesan ({order.items.length})
-                          </p>
-                          {order.items.map((item) => {
-                            const currentStock =
-                              typeof stock[item.productId] === 'number' ? stock[item.productId] : 0
-                            return (
-                              <div
-                                key={`${item.productId}-${item.durationLabel}`}
-                                className="flex items-center justify-between gap-2 rounded-xl border border-[#E6EAF0] px-3.5 py-2.5 text-xs"
-                              >
-                                <div className="flex min-w-0 items-center gap-2.5">
-                                  <span className="h-8 w-8 shrink-0 overflow-hidden rounded-lg">
-                                    <ServiceLogo productId={item.productId} className="h-8 w-8" />
-                                  </span>
-                                  <div className="min-w-0">
-                                    <p className="truncate font-bold text-[#0B1E3D]">
-                                      {item.name} ({item.durationLabel}) x{item.quantity}
-                                    </p>
-                                  </div>
-                                </div>
-                                <span
-                                  className={`font-mono-num shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
-                                    currentStock >= item.quantity
-                                      ? 'bg-[#E0F2FE] text-[#0369A1]'
-                                      : 'bg-amber-100 text-amber-800'
-                                  }`}
-                                >
-                                  Stok live: {currentStock}
-                                </span>
-                              </div>
-                            )
-                          })}
                         </div>
                       </div>
 
-                      {/* Right: Payment Proof Preview + Action Controls */}
-                      <div className="flex flex-col justify-between gap-3.5 lg:col-span-5">
-                        {order.proof?.previewDataUrl ? (
-                          <div className="overflow-hidden rounded-2xl border border-[#E6EAF0] bg-[#F8FAFC]">
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setZoomedProof({
-                                  url: order.proof!.previewDataUrl!,
-                                  label: `Bukti #${order.orderRef} (${order.proof!.fileName})`,
-                                })
-                              }
-                              className="group relative block w-full bg-white p-2.5 text-left"
-                            >
-                              <img
-                                src={order.proof.previewDataUrl}
-                                alt={`Bukti pembayaran #${order.orderRef}`}
-                                className="mx-auto max-h-40 w-auto rounded-xl object-contain transition-transform group-hover:scale-[1.02]"
-                              />
-                              <span className="mt-1.5 flex items-center justify-center gap-1 text-[11px] font-bold text-[#0F3D91]">
-                                <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                                Klik untuk perbesar bukti ({order.proof.id})
-                              </span>
-                            </button>
-                            {order.proof.referenceNote && (
-                              <p className="border-t border-[#E6EAF0] px-3 py-2 text-[11px] text-[#475569]">
-                                Catatan pengirim:{' '}
-                                <span className="font-bold text-[#0B1E3D]">
-                                  {order.proof.referenceNote}
-                                </span>
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <div className="flex items-center gap-2 rounded-2xl border border-[#E6EAF0] bg-[#F8FAFC] p-4 text-xs text-[#475569]">
-                            <Wallet className="h-4 w-4 text-[#0F3D91]" aria-hidden="true" />
-                            <span>Dibayar langsung menggunakan Saldo CoreBit.</span>
-                          </div>
-                        )}
-
-                        {isPending ? (
-                          <div className="space-y-2.5">
-                            <input
-                              type="text"
-                              value={notesByRef[order.orderRef] || ''}
-                              onChange={(e) =>
-                                setNotesByRef((prev) => ({
-                                  ...prev,
-                                  [order.orderRef]: e.target.value,
-                                }))
-                              }
-                              placeholder="Catatan untuk pembeli / alasan tolak (opsional)"
-                              className="min-h-[40px] w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3 text-xs text-[#0B1E3D]"
-                            />
-                            <div className="flex flex-col gap-2 sm:flex-row">
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => void handleOrderDecision(order.orderRef, 'APPROVE')}
-                                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0F3D91] px-4 text-xs font-extrabold text-white transition-colors hover:bg-[#092966] disabled:opacity-60"
-                              >
-                                {busy ? (
-                                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                                ) : (
-                                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                                )}
-                                Konfirmasi & Proses
-                              </button>
-                              <button
-                                type="button"
-                                disabled={busy}
-                                onClick={() => void handleOrderDecision(order.orderRef, 'REJECT')}
-                                className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 px-4 text-xs font-extrabold text-amber-900 transition-colors hover:bg-amber-100 disabled:opacity-60"
-                              >
-                                <XCircle className="h-4 w-4" aria-hidden="true" />
-                                Tolak (Masuk Saldo)
-                              </button>
-                            </div>
-                          </div>
-                        ) : (
-                          order.adminNote && (
-                            <p className="rounded-xl bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569]">
-                              Catatan Admin:{' '}
-                              <span className="font-semibold text-[#0B1E3D]">
-                                {order.adminNote}
-                              </span>
-                            </p>
-                          )
+                      {/* Right: Amount + Proof Button / Compact Status */}
+                      <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end sm:gap-1.5">
+                        <p className="font-mono-num text-sm font-extrabold text-[#0F3D91] sm:text-base">
+                          {formatRupiah(order.totalAmount)}
+                        </p>
+                        {order.proof?.previewDataUrl && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setZoomedProof({
+                                url: order.proof!.previewDataUrl!,
+                                label: `Bukti #${order.orderRef} (${order.proof!.fileName})`,
+                              })
+                            }
+                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0369A1] hover:underline"
+                          >
+                            <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
+                            Lihat Bukti
+                          </button>
                         )}
                       </div>
                     </div>
-                  </article>
+
+                    {/* Compact Action Bar ONLY for Pending Orders */}
+                    {isPending && (
+                      <div className="mt-3 flex flex-col gap-2 border-t border-[#F1F5F9] pt-3 sm:flex-row sm:items-center">
+                        <input
+                          type="text"
+                          value={notesByRef[order.orderRef] || ''}
+                          onChange={(e) =>
+                            setNotesByRef((prev) => ({
+                              ...prev,
+                              [order.orderRef]: e.target.value,
+                            }))
+                          }
+                          placeholder="Catatan / alasan tolak (opsional)"
+                          className="h-9 flex-1 rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3 text-xs text-[#0B1E3D]"
+                        />
+                        <div className="flex shrink-0 items-center gap-2">
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleOrderDecision(order.orderRef, 'APPROVE')}
+                            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0F3D91] px-4 text-xs font-extrabold text-white hover:bg-[#092966] disabled:opacity-60 sm:flex-none"
+                          >
+                            {busy ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                            ) : (
+                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                            )}
+                            Konfirmasi
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void handleOrderDecision(order.orderRef, 'REJECT')}
+                            className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3.5 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60 sm:flex-none"
+                          >
+                            Tolak
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Compact Admin Note Line for Completed Orders */}
+                    {!isPending && order.adminNote && (
+                      <p className="mt-2 truncate text-[11px] text-[#64748B]">
+                        Catatan: <span className="text-[#334155]">{order.adminNote}</span>
+                      </p>
+                    )}
+                  </div>
                 )
               })}
             </div>
           )
         ) : (
-          /* Kelola Stok Tab */
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          /* Compact Stock Grid */
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
             {SUBSCRIPTIONS.map((prod) => {
               const qty = typeof stock[prod.id] === 'number' ? stock[prod.id] : 0
               const busy = stockBusyId === prod.id
               return (
                 <div
                   key={prod.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl bg-white p-4 shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)]"
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-[#E6EAF0] bg-white px-3 py-2.5"
                 >
-                  <div className="flex min-w-0 items-center gap-3">
-                    <span className="h-11 w-11 shrink-0 overflow-hidden rounded-xl">
-                      <ServiceLogo productId={prod.id} className="h-11 w-11" />
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg">
+                      <ServiceLogo productId={prod.id} className="h-9 w-9" />
                     </span>
                     <div className="min-w-0">
-                      <p className="truncate text-sm font-extrabold text-[#0B1E3D]">{prod.name}</p>
-                      <p className="text-[11px] text-[#64748B]">{prod.category}</p>
+                      <p className="truncate text-xs font-extrabold text-[#0B1E3D]">{prod.name}</p>
+                      <p className="text-[10px] text-[#64748B]">{prod.category}</p>
                     </div>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1">
                     <button
                       type="button"
                       disabled={busy || qty <= 0}
                       onClick={() => void handleUpdateStock(prod.id, qty - 1)}
                       aria-label={`Kurangi stok ${prod.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl border border-[#E2E8F0] bg-[#F8FAFC] text-[#0B1E3D] hover:bg-[#EAF3FD] disabled:opacity-40"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#E2E8F0] bg-[#F8FAFC] text-[#0B1E3D] hover:bg-[#EAF3FD] disabled:opacity-40"
                     >
-                      <Minus className="h-4 w-4" aria-hidden="true" />
+                      <Minus className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
-                    <span className="font-mono-num flex min-w-[36px] items-center justify-center text-sm font-extrabold text-[#0F3D91]">
+                    <span className="font-mono-num flex min-w-[30px] items-center justify-center text-xs font-extrabold text-[#0F3D91]">
                       {busy ? (
-                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
                       ) : (
                         qty
                       )}
@@ -720,9 +646,9 @@ export default function AdminDashboardPage() {
                       disabled={busy}
                       onClick={() => void handleUpdateStock(prod.id, qty + 1)}
                       aria-label={`Tambah stok ${prod.name}`}
-                      className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F3D91] text-white hover:bg-[#092966] disabled:opacity-40"
+                      className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F3D91] text-white hover:bg-[#092966] disabled:opacity-40"
                     >
-                      <Plus className="h-4 w-4" aria-hidden="true" />
+                      <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -743,18 +669,15 @@ export default function AdminDashboardPage() {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[92dvh] max-w-2xl overflow-hidden rounded-3xl bg-white p-4 shadow-2xl"
+            className="relative max-h-[90dvh] max-w-xl overflow-hidden rounded-2xl bg-white p-3.5 shadow-2xl"
           >
-            <div className="mb-3 flex items-center justify-between gap-4">
-              <p className="inline-flex items-center gap-2 text-xs font-extrabold text-[#0B1E3D]">
-                <Package className="h-4 w-4 text-[#0F3D91]" aria-hidden="true" />
-                {zoomedProof.label}
-              </p>
+            <div className="mb-2.5 flex items-center justify-between gap-3">
+              <p className="truncate text-xs font-extrabold text-[#0B1E3D]">{zoomedProof.label}</p>
               <button
                 type="button"
                 onClick={() => setZoomedProof(null)}
                 aria-label="Tutup preview bukti"
-                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#F1F5F9] text-[#0B1E3D]"
+                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#0B1E3D]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -762,7 +685,7 @@ export default function AdminDashboardPage() {
             <img
               src={zoomedProof.url}
               alt={zoomedProof.label}
-              className="max-h-[78dvh] w-auto rounded-2xl object-contain"
+              className="max-h-[76dvh] w-auto rounded-xl object-contain"
             />
           </div>
         </div>
