@@ -4,16 +4,15 @@ import React, { useMemo, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowRight,
-  Clock,
   CreditCard,
   Headphones,
   Mail,
+  PackageCheck,
   QrCode,
   RotateCcw,
-  ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
-  Zap,
+  UserPlus,
 } from 'lucide-react'
 import {
   FEATURED_BUNDLES,
@@ -168,19 +167,13 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#F1F5F9] pt-3.5">
-                  <div>
-                    <p className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#D97706]">
-                      <Zap className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
-                      {bundle.deliveryLabel}
-                    </p>
-                    <div className="mt-0.5 flex items-baseline gap-2">
-                      <span className="font-mono-num text-lg font-extrabold text-[#0B1E3D]">
-                        {formatRupiah(bundle.bundlePrice)}
-                      </span>
-                      <span className="font-mono-num text-xs text-[#94A3B8] line-through">
-                        {formatRupiah(bundle.originalTotal)}
-                      </span>
-                    </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="font-mono-num text-lg font-extrabold text-[#0B1E3D]">
+                      {formatRupiah(bundle.bundlePrice)}
+                    </span>
+                    <span className="font-mono-num text-xs text-[#94A3B8] line-through">
+                      {formatRupiah(bundle.originalTotal)}
+                    </span>
                   </div>
 
                   <button
@@ -344,7 +337,7 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
               </h2>
               <p className="mt-3 max-w-xl text-xs leading-relaxed text-pink-100/90 sm:text-sm">
                 Cukup pilih paket, tentukan pakai email sendiri atau dibuatkan akun baru, bayar via
-                QRIS atau Crypto, lalu akses langsung siap digunakan dalam 5-15 menit.
+                QRIS atau Crypto, lalu pesanan langsung diproses.
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <a
@@ -414,7 +407,7 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
               </p>
             </div>
             <div className="hidden h-24 w-24 shrink-0 items-center justify-center rounded-3xl bg-white/15 text-amber-200 sm:flex">
-              <ShieldCheck className="h-12 w-12" aria-hidden="true" />
+              <UserPlus className="h-12 w-12" aria-hidden="true" />
             </div>
           </div>
         </div>
@@ -545,8 +538,8 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
               Layanan Langganan Terbaik & Aman di CoreBit
             </h2>
             <p className="mt-3 text-xs leading-relaxed text-[#143B75] sm:text-sm">
-              Bisa pakai email sendiri atau dibuatkan akun baru siap pakai, pembayaran praktis via
-              QRIS atau Crypto, serta garansi penuh selama masa aktif.
+              Bisa pakai email sendiri atau dibuatkan akun baru siap pakai, dengan pembayaran praktis
+              via QRIS atau Crypto.
             </p>
           </div>
 
@@ -554,9 +547,9 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
           <div className="mt-10 grid grid-cols-1 gap-4 sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
             {[
               {
-                icon: <Clock className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
-                title: 'Aktivasi 5-15 Menit',
-                desc: 'Pilih email sendiri atau dibuatkan akun baru. Akses langsung dikirim via WhatsApp.',
+                icon: <Mail className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
+                title: 'Opsi Akun Fleksibel',
+                desc: 'Pilih pakai email pribadi milikmu atau dibuatkan akun baru siap pakai via WhatsApp.',
               },
               {
                 icon: <CreditCard className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
@@ -564,14 +557,14 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
                 desc: 'Mendukung QRIS CoreBit Store semua e-wallet/m-banking serta Crypto USDT & USDC.',
               },
               {
-                icon: <ShieldCheck className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
-                title: 'Garansi Full Durasi',
-                desc: 'Jika ada kendala billing selama masa langganan aktif, langsung kami ganti gratis.',
+                icon: <PackageCheck className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
+                title: 'Cek Stok Otomatis',
+                desc: 'Setelah unggah bukti bayar, sistem langsung cek ketersediaan stok dan mengunci slot.',
               },
               {
                 icon: <Headphones className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
                 title: 'Bantuan Responsif',
-                desc: 'Tim siap membantu login, pengecekan stok otomatis, hingga perpanjangan bulan berikutnya.',
+                desc: 'Tim siap membantu proses pesanan, panduan login, hingga perpanjangan bulan berikutnya.',
               },
             ].map((item) => (
               <div

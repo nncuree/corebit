@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useRef, useState } from 'react'
-import { ShieldCheck, QrCode, Clock } from 'lucide-react'
+import { Coins, QrCode } from 'lucide-react'
 import {
   SUBSCRIPTIONS,
   type SubscriptionCategory,
@@ -75,7 +75,7 @@ export default function HomePage() {
               </a>
               <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-[#52637A]">
                 Toko langganan digital untuk AI Tools, Design & Creative, dan Entertainment dengan
-                aktivasi cepat serta garansi penuh.
+                pembayaran praktis via QRIS & Crypto.
               </p>
 
               <div className="mt-5">
@@ -178,7 +178,7 @@ export default function HomePage() {
                   </li>
                   <li>
                     <a href="#cara-aktif" className="transition-colors hover:text-[#0F3D91]">
-                      Garansi Full Durasi
+                      Bayar QRIS & Crypto
                     </a>
                   </li>
                 </ul>
@@ -198,8 +198,8 @@ export default function HomePage() {
                     </a>
                   </li>
                   <li>
-                    <a href="#cara-aktif" className="transition-colors hover:text-[#0F3D91]">
-                      Cara Aktivasi
+                    <a href="#paket-bundle" className="transition-colors hover:text-[#0F3D91]">
+                      Paket Bundle
                     </a>
                   </li>
                   <li className="pt-0.5 text-xs font-semibold text-[#0F3D91]">
@@ -218,12 +218,8 @@ export default function HomePage() {
                 QRIS CoreBit Store
               </span>
               <span className="inline-flex items-center gap-1.5 font-medium text-[#475569]">
-                <Clock className="h-3.5 w-3.5 text-[#0F3D91]" aria-hidden="true" />
-                Aktivasi 5-15 Menit
-              </span>
-              <span className="inline-flex items-center gap-1.5 font-medium text-[#475569]">
-                <ShieldCheck className="h-3.5 w-3.5 text-[#0F3D91]" aria-hidden="true" />
-                Garansi Penuh
+                <Coins className="h-3.5 w-3.5 text-[#0F3D91]" aria-hidden="true" />
+                Crypto USDT & USDC
               </span>
             </div>
             <p className="text-[#64748B]">© 2026 CoreBit Digital Products</p>

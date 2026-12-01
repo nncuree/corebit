@@ -80,16 +80,16 @@ export const Navbar: React.FC<NavbarProps> = ({
               Katalog
             </button>
             <a
+              href="#paket-bundle"
+              className="inline-flex min-h-[40px] items-center rounded-full px-3.5 text-xs font-semibold text-sky-100 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              Bundle
+            </a>
+            <a
               href="#flash-deal"
               className="inline-flex min-h-[40px] items-center rounded-full px-3.5 text-xs font-semibold text-sky-100 transition-colors hover:bg-white/10 hover:text-white"
             >
               Promo
-            </a>
-            <a
-              href="#cara-aktif"
-              className="inline-flex min-h-[40px] items-center rounded-full px-3.5 text-xs font-semibold text-sky-100 transition-colors hover:bg-white/10 hover:text-white"
-            >
-              Garansi
             </a>
           </nav>
 

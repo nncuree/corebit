@@ -1,7 +1,7 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import { Check, Clock, Heart, ShieldCheck, ShoppingBag } from 'lucide-react'
+import { Check, Clock, Heart, Mail, ShoppingBag } from 'lucide-react'
 import { formatRupiah, SUBSCRIPTIONS } from '@/data/subscriptions'
 import { useStore } from '@/context/StoreContext'
 import { BrandPassArt } from './BrandPassArt'
@@ -122,7 +122,7 @@ export const FlashDealSpotlight: React.FC = () => {
                   {spotlight.name} ({currentOption.label})
                 </h2>
                 <p className="mt-1 text-xs font-medium text-[#64748B] sm:text-sm">
-                  {spotlight.accessType} Account · {spotlight.deliveryNote} · {spotlight.warranty}
+                  {spotlight.accessType} Account · Durasi {currentOption.label}
                 </p>
               </div>
 
@@ -202,7 +202,7 @@ export const FlashDealSpotlight: React.FC = () => {
                   </li>
                 ))}
                 <li className="flex items-start gap-2 font-semibold text-[#0F3D91]">
-                  <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                  <Mail className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
                   <span>Bisa pakai email sendiri atau akun baru</span>
                 </li>
               </ul>

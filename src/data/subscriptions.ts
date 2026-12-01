@@ -18,8 +18,6 @@ export interface SubscriptionProduct {
   durationLabel: string
   price: number
   originalPrice: number
-  deliveryNote: string
-  warranty: string
   badgeText?: string
   accentFrom: string
   accentTo: string
@@ -37,7 +35,6 @@ export interface FeaturedBundle {
   id: string
   title: string
   subtitle: string
-  deliveryLabel: string
   bgColor: string
   badgeBg: string
   productIds: string[]
@@ -82,8 +79,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 249000,
     originalPrice: 325000,
-    deliveryNote: 'Aktivasi 5-15 menit',
-    warranty: 'Garansi full 30 hari',
     badgeText: 'Paling Dicari',
     accentFrom: '#1D4ED8',
     accentTo: '#0F3D91',
@@ -94,7 +89,7 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     highlights: [
       'Akses model terbaru & Projects workspace',
       'Akun Private atas email pilihanmu',
-      'Garansi penuh selama masa aktif 30 hari',
+      'Bisa pakai email sendiri atau dibuatkan akun baru',
     ],
     featured: true,
     bestSeller: true,
@@ -114,8 +109,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 235000,
     originalPrice: 320000,
-    deliveryNote: 'Aktivasi 5-15 menit',
-    warranty: 'Garansi full 30 hari',
     accentFrom: '#0369A1',
     accentTo: '#0C4A6E',
     inkOnCard: '#FFFFFF',
@@ -125,7 +118,7 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     highlights: [
       'Akun Private aman tanpa campur riwayat',
       'Support web, iOS, Android, dan desktop app',
-      'Garansi penggantian jika ada kendala billing',
+      'Bisa pakai email sendiri atau dibuatkan akun baru',
     ],
     featured: true,
     bestSeller: true,
@@ -140,8 +133,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 115000,
     originalPrice: 309000,
-    deliveryNote: 'Aktivasi 10 menit',
-    warranty: 'Garansi full 30 hari',
     badgeText: 'Hemat 62%',
     accentFrom: '#2563EB',
     accentTo: '#0284C7',
@@ -167,8 +158,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 259000,
     originalPrice: 330000,
-    deliveryNote: 'Aktivasi 10 menit',
-    warranty: 'Garansi full 30 hari',
     accentFrom: '#0F172A',
     accentTo: '#1E3A8A',
     inkOnCard: '#FFFFFF',
@@ -193,8 +182,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 129000,
     originalPrice: 320000,
-    deliveryNote: 'Aktivasi 10 menit',
-    warranty: 'Garansi full 30 hari',
     accentFrom: '#0E7490',
     accentTo: '#155E75',
     inkOnCard: '#FFFFFF',
@@ -204,7 +191,7 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     highlights: [
       'Pilihan multi-model di satu dashboard',
       'Cocok untuk riset skripsi, bisnis, & konten',
-      'Garansi penuh selama masa langganan',
+      'Bisa pakai email sendiri atau akun baru',
     ],
     featured: true,
     justForYou: true,
@@ -219,8 +206,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 29000,
     originalPrice: 95000,
-    deliveryNote: 'Aktivasi 5 menit',
-    warranty: 'Garansi full 30 hari',
     badgeText: 'Best Value',
     accentFrom: '#0284C7',
     accentTo: '#0EA5E9',
@@ -246,8 +231,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 59000,
     originalPrice: 139000,
-    deliveryNote: 'Aktivasi 10 menit',
-    warranty: 'Garansi full 30 hari',
     accentFrom: '#1E293B',
     accentTo: '#0F3D91',
     inkOnCard: '#FFFFFF',
@@ -257,7 +240,7 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     highlights: [
       'Aktif di mobile & desktop CapCut',
       'Auto-caption & transisi Pro terbuka',
-      'Garansi ganti akun bila terkendala',
+      'Ekspor 4K 60fps tanpa watermark',
     ],
     featured: true,
     bestSeller: true,
@@ -272,8 +255,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 139000,
     originalPrice: 480000,
-    deliveryNote: 'Aktivasi 15 menit',
-    warranty: 'Garansi full 30 hari',
     accentFrom: '#1E3A8A',
     accentTo: '#1D4ED8',
     inkOnCard: '#FFFFFF',
@@ -298,8 +279,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 99000,
     originalPrice: 240000,
-    deliveryNote: 'Aktivasi 15 menit',
-    warranty: 'Garansi full 30 hari',
     accentFrom: '#0369A1',
     accentTo: '#2563EB',
     inkOnCard: '#FFFFFF',
@@ -323,8 +302,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 159000,
     originalPrice: 820000,
-    deliveryNote: 'Aktivasi 15 menit',
-    warranty: 'Garansi full 30 hari',
     accentFrom: '#1D4ED8',
     accentTo: '#1E40AF',
     inkOnCard: '#FFFFFF',
@@ -348,8 +325,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 45000,
     originalPrice: 186000,
-    deliveryNote: 'Aktivasi 5 menit',
-    warranty: 'Garansi full 30 hari',
     accentFrom: '#0F3D91',
     accentTo: '#1D4ED8',
     inkOnCard: '#FFFFFF',
@@ -374,8 +349,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 32000,
     originalPrice: 54990,
-    deliveryNote: 'Aktivasi 5-10 menit',
-    warranty: 'Garansi full 30 hari',
     accentFrom: '#0369A1',
     accentTo: '#0284C7',
     inkOnCard: '#FFFFFF',
@@ -385,7 +358,7 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     highlights: [
       'Upgrade di akun pribadi atau akun baru',
       'Bebas iklan & skip tanpa batas',
-      'Garansi penuh 30 hari pemakaian',
+      'Download lagu offline & kualitas audio tinggi',
     ],
     featured: true,
     bestSeller: true,
@@ -400,8 +373,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 28000,
     originalPrice: 69000,
-    deliveryNote: 'Aktivasi 5 menit',
-    warranty: 'Garansi full 30 hari',
     accentFrom: '#0284C7',
     accentTo: '#0369A1',
     inkOnCard: '#FFFFFF',
@@ -426,8 +397,6 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     durationLabel: '1 Bulan',
     price: 39000,
     originalPrice: 119000,
-    deliveryNote: 'Aktivasi 10 menit',
-    warranty: 'Garansi full 30 hari',
     accentFrom: '#1E3A8A',
     accentTo: '#0F3D91',
     inkOnCard: '#FFFFFF',
@@ -437,7 +406,7 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     highlights: [
       'Subtitle Indonesia lengkap',
       'Bisa ditonton di HP, tablet, dan browser',
-      'Support penggantian jika terjadi kendala',
+      'Kualitas streaming Full HD hingga 4K',
     ],
     justForYou: true,
   },
@@ -448,7 +417,6 @@ export const FEATURED_BUNDLES: FeaturedBundle[] = [
     id: 'bundle-ai-pro',
     title: 'AI Power Pack',
     subtitle: 'Claude Pro + ChatGPT Plus (1 Bulan)',
-    deliveryLabel: 'Aktivasi cepat dalam 15 menit',
     bgColor: '#F97316',
     badgeBg: '#FFEDD5',
     productIds: ['claude-pro-1m', 'chatgpt-plus-1m'],
@@ -459,7 +427,6 @@ export const FEATURED_BUNDLES: FeaturedBundle[] = [
     id: 'bundle-creator',
     title: 'Creator Studio Pack',
     subtitle: 'Canva Pro + CapCut Pro + Gemini Pro',
-    deliveryLabel: 'Aktivasi cepat dalam 15 menit',
     bgColor: '#2563EB',
     badgeBg: '#DBEAFE',
     productIds: ['canva-pro-1m', 'capcut-pro-1m', 'gemini-pro-1m'],
@@ -470,7 +437,6 @@ export const FEATURED_BUNDLES: FeaturedBundle[] = [
     id: 'bundle-chill',
     title: 'Stream & Chill Pack',
     subtitle: 'Netflix 4K + Spotify + YouTube Premium',
-    deliveryLabel: 'Aktivasi cepat dalam 15 menit',
     bgColor: '#0D9488',
     badgeBg: '#CCFBF1',
     productIds: ['netflix-4k-1m', 'spotify-ind-1m', 'youtube-prem-1m'],
@@ -484,7 +450,7 @@ export const PROMO_HIGHLIGHTS = [
     id: 'promo-1',
     kicker: 'Hemat',
     headline: 'Rp 76rb',
-    description: 'Langganan Claude Pro 1 bulan akun private bergaransi.',
+    description: 'Langganan Claude Pro 1 bulan akun private resmi.',
     topBg: '#FCE8EC',
     waveBg: '#6B1248',
     accentText: '#881337',

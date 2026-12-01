@@ -15,7 +15,6 @@ import {
   Mail,
   PackageCheck,
   QrCode,
-  ShieldCheck,
   Trash2,
   Upload,
   UserPlus,
@@ -1097,11 +1096,6 @@ export const CheckoutModal: React.FC = () => {
                       </div>
                     ))}
                   </div>
-                </div>
-
-                <div className="inline-flex items-center gap-1.5 rounded-full bg-[#F3F8FE] px-4 py-2 text-xs font-semibold text-[#0369A1]">
-                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                  Garansi penuh selama masa langganan aktif
                 </div>
 
                 <div className="flex flex-col gap-2 pt-1 sm:flex-row">

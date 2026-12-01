@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
-import { Check, ShieldCheck, ShoppingBag, X } from 'lucide-react'
+import { Check, ShoppingBag, X } from 'lucide-react'
 import { formatRupiah, type SubscriptionProduct } from '@/data/subscriptions'
 import { useStore } from '@/context/StoreContext'
 import { BrandPassArt } from './BrandPassArt'
@@ -126,11 +126,6 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                   </li>
                 ))}
               </ul>
-
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-[#0369A1]">
-                <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-                {product.warranty} · {product.deliveryNote}
-              </p>
 
               <div className="flex flex-col gap-2 pt-2 sm:flex-row sm:gap-2.5">
                 <button
