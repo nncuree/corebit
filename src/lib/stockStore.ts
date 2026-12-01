@@ -48,6 +48,9 @@ export interface StockVerificationResponse {
   merchantName: string
   checkedAt: string
   overallStatus: 'ALL_IN_STOCK' | 'PARTIAL_STOCK' | 'OUT_OF_STOCK'
+  sellerVerification: 'VERIFIED' | 'FAILED'
+  failureReason?: string
+  refundedToBalance?: boolean
   items: StockCheckResultItem[]
   updatedStock: Record<string, number>
   proof?: PaymentProofMeta
@@ -147,6 +150,14 @@ export function verifyAndReserveStock(
     merchantName: MERCHANT_QRIS_NAME,
     checkedAt: new Date().toISOString(),
     overallStatus,
+    sellerVerification: overallStatus === 'OUT_OF_STOCK' ? 'FAILED' : 'VERIFIED',
+    ...(overallStatus === 'OUT_OF_STOCK'
+      ? {
+          failureReason:
+            'Stok paket sedang habis saat pengecekan berlangsung. Dana otomatis disimpan ke Saldo CoreBit.',
+          refundedToBalance: true,
+        }
+      : {}),
     items: results,
     updatedStock: { ...store },
   }

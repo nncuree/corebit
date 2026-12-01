@@ -2,7 +2,8 @@
 
 import React from 'react'
 import { motion } from 'framer-motion'
-import { Search, ShoppingBag, X } from 'lucide-react'
+import { Search, ShoppingBag, Wallet, X } from 'lucide-react'
+import { formatRupiah } from '@/data/subscriptions'
 import { useStore } from '@/context/StoreContext'
 
 interface NavbarProps {
@@ -18,7 +19,15 @@ export const Navbar: React.FC<NavbarProps> = ({
   onSelectCategory,
   onOpenCatalogView,
 }) => {
-  const { totalItems, setCartDrawerOpen, cartButtonRef, cartBumpKey } = useStore()
+  const {
+    totalItems,
+    setCartDrawerOpen,
+    cartButtonRef,
+    cartBumpKey,
+    walletBalance,
+    walletBumpKey,
+    setWalletModalOpen,
+  } = useStore()
 
   return (
     <header className="sticky top-0 z-40 bg-[#0F3D91] text-white shadow-[0_8px_24px_-12px_rgba(9,41,102,0.55)]">
@@ -92,6 +101,27 @@ export const Navbar: React.FC<NavbarProps> = ({
               Promo
             </a>
           </nav>
+
+          {/* App Balance Pill */}
+          <motion.button
+            key={`wallet-${walletBumpKey}`}
+            initial={walletBumpKey > 0 ? { scale: 1.12 } : false}
+            animate={{ scale: 1 }}
+            transition={{ type: 'spring', stiffness: 420, damping: 20 }}
+            type="button"
+            onClick={() => setWalletModalOpen(true)}
+            aria-label={`Lihat Saldo CoreBit (${formatRupiah(walletBalance)})`}
+            className={`flex h-11 min-w-[44px] items-center gap-1.5 rounded-full px-3 text-xs font-bold transition-colors sm:px-3.5 ${
+              walletBalance > 0
+                ? 'bg-[#7DD3FC] text-[#08214D] shadow-sm hover:bg-[#BAE6FD]'
+                : 'border border-white/25 bg-white/10 text-white hover:bg-white/20'
+            }`}
+          >
+            <Wallet className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="font-mono-num whitespace-nowrap">
+              {walletBalance > 0 ? formatRupiah(walletBalance) : 'Saldo'}
+            </span>
+          </motion.button>
 
           <motion.button
             ref={cartButtonRef}

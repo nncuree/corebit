@@ -12,6 +12,7 @@ import { StorefrontSections } from '@/components/StorefrontSections'
 import { ProductDetailModal } from '@/components/ProductDetailModal'
 import { CartDrawer } from '@/components/CartDrawer'
 import { CheckoutModal } from '@/components/CheckoutModal'
+import { WalletModal } from '@/components/WalletModal'
 import { FlyToCartLayer } from '@/components/FlyToCartLayer'
 
 export default function HomePage() {
@@ -191,6 +192,7 @@ export default function HomePage() {
       <ProductDetailModal product={inspectedProduct} onClose={() => setInspectedProduct(null)} />
       <CartDrawer />
       <CheckoutModal />
+      <WalletModal />
     </div>
   )
 }

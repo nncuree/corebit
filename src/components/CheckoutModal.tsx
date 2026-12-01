@@ -18,6 +18,7 @@ import {
   Trash2,
   Upload,
   UserPlus,
+  Wallet,
   X,
 } from 'lucide-react'
 import { formatRupiah } from '@/data/subscriptions'
@@ -28,9 +29,15 @@ import {
 } from '@/lib/stockStore'
 
 type AccountSetupMode = 'OWN_EMAIL' | 'MANAGED_ACCOUNT'
-type PaymentMethod = 'QRIS' | 'CRYPTO'
+type PaymentMethod = 'QRIS' | 'CRYPTO' | 'BALANCE'
 type CryptoNetwork = 'TRC20' | 'BEP20' | 'BASE'
-type CheckoutStage = 'FORM' | 'PAY' | 'UPLOAD_PROOF' | 'CHECKING_STOCK' | 'SUCCESS'
+type CheckoutStage =
+  | 'FORM'
+  | 'PAY'
+  | 'UPLOAD_PROOF'
+  | 'CHECKING_STOCK'
+  | 'SUCCESS'
+  | 'FAILED_TO_WALLET'
 
 const IDR_PER_USDT = 16000
 const MAX_PROOF_SIZE_BYTES = 5 * 1024 * 1024
@@ -76,6 +83,10 @@ export const CheckoutModal: React.FC = () => {
     setCheckoutOpen,
     clearCart,
     applyStockSnapshot,
+    walletBalance,
+    creditWallet,
+    debitWallet,
+    setWalletModalOpen,
   } = useStore()
 
   const [accountMode, setAccountMode] = useState<AccountSetupMode>('OWN_EMAIL')
@@ -89,9 +100,13 @@ export const CheckoutModal: React.FC = () => {
   const [formError, setFormError] = useState('')
   const [stockCheckError, setStockCheckError] = useState('')
   const [stage, setStage] = useState<CheckoutStage>('FORM')
-  const [checkStep, setCheckStep] = useState<1 | 2 | 3>(1)
+  const [checkStep, setCheckStep] = useState<1 | 2 | 3 | 4>(1)
+  const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [orderRef, setOrderRef] = useState('')
   const [paidTotalSnapshot, setPaidTotalSnapshot] = useState(0)
+  const [refundedAmount, setRefundedAmount] = useState(0)
+  const [postRefundBalance, setPostRefundBalance] = useState(0)
+  const [failureMessage, setFailureMessage] = useState('')
   const [verificationResult, setVerificationResult] = useState<StockVerificationResponse | null>(
     null,
   )
@@ -122,6 +137,23 @@ export const CheckoutModal: React.FC = () => {
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
   }, [checkoutOpen, stage])
+
+  useEffect(() => {
+    if (stage !== 'CHECKING_STOCK') {
+      setElapsedSeconds(0)
+      return
+    }
+    const timer = window.setInterval(() => {
+      setElapsedSeconds((prev) => prev + 1)
+    }, 1000)
+    return () => window.clearInterval(timer)
+  }, [stage])
+
+  useEffect(() => {
+    if (paymentMethod === 'BALANCE' && walletBalance < grandTotal) {
+      setPaymentMethod('QRIS')
+    }
+  }, [paymentMethod, walletBalance, grandTotal])
 
   const clearProofSelection = () => {
     if (proofPreviewUrl) {
@@ -155,7 +187,7 @@ export const CheckoutModal: React.FC = () => {
   const handleClose = () => {
     if (stage === 'CHECKING_STOCK') return
     setCheckoutOpen(false)
-    if (stage === 'SUCCESS') {
+    if (stage === 'SUCCESS' || stage === 'FAILED_TO_WALLET') {
       setStage('FORM')
       setCustomerName('')
       setCustomerEmail('')
@@ -165,9 +197,148 @@ export const CheckoutModal: React.FC = () => {
       clearProofSelection()
       setVerificationResult(null)
       setPaidTotalSnapshot(0)
+      setRefundedAmount(0)
+      setPostRefundBalance(0)
+      setFailureMessage('')
     }
     setFormError('')
     setStockCheckError('')
+  }
+
+  const runStockAndSellerVerification = async (
+    activeOrderRef: string,
+    activeTotal: number,
+    activeMethod: PaymentMethod,
+    activeProofFile: File | null,
+  ) => {
+    setStockCheckError('')
+    setRefundedAmount(0)
+    setFailureMessage('')
+    setStage('CHECKING_STOCK')
+    setCheckStep(1)
+
+    const itemsPayload = cart.map((item) => ({
+      productId: item.productId,
+      name: item.name,
+      durationLabel: item.durationLabel,
+      quantity: item.quantity,
+    }))
+
+    const formData = new FormData()
+    formData.append('orderRef', activeOrderRef)
+    formData.append('paymentMethod', activeMethod)
+    if (proofRefNote.trim()) {
+      formData.append('referenceNote', proofRefNote.trim())
+    }
+    formData.append('items', JSON.stringify(itemsPayload))
+    if (activeProofFile) {
+      formData.append('proofFile', activeProofFile)
+    }
+
+    try {
+      // Step 1: Upload proof / check wallet (~2.0s)
+      await new Promise((resolve) => window.setTimeout(resolve, 2000))
+      setCheckStep(2)
+
+      // Step 2: Check live server stock (~2.8s minimum so buyer clearly sees stock checking)
+      const [response] = await Promise.all([
+        fetch('/api/checkout/verify-stock', {
+          method: 'POST',
+          body: formData,
+        }),
+        new Promise((resolve) => window.setTimeout(resolve, 2800)),
+      ])
+
+      if (!response.ok) {
+        const errBody = (await response.json().catch(() => ({}))) as { error?: string }
+        throw new Error(errBody.error || 'Server gagal memproses verifikasi pembayaran.')
+      }
+
+      const result = (await response.json()) as StockVerificationResponse
+
+      // Step 3: Waiting for seller verification (~3.8s)
+      setCheckStep(3)
+      await new Promise((resolve) => window.setTimeout(resolve, 3800))
+
+      // Step 4: Finalizing slot / wallet sync (~1.8s)
+      setCheckStep(4)
+      await new Promise((resolve) => window.setTimeout(resolve, 1800))
+
+      applyStockSnapshot(result.updatedStock)
+      setVerificationResult(result)
+
+      if (result.sellerVerification === 'FAILED' || result.refundedToBalance) {
+        const reason =
+          result.failureReason ||
+          'Pembayaran gagal diverifikasi oleh penjual. Dana otomatis disimpan ke Saldo CoreBit.'
+        let nextBal = walletBalance
+        if (activeMethod !== 'BALANCE') {
+          nextBal = creditWallet({
+            orderRef: activeOrderRef,
+            amount: activeTotal,
+            reason,
+          })
+        }
+        setRefundedAmount(activeTotal)
+        setPostRefundBalance(nextBal)
+        setFailureMessage(reason)
+        clearCart()
+        setStage('FAILED_TO_WALLET')
+        return
+      }
+
+      // Payment verified! Deduct balance if paid using Saldo CoreBit
+      if (activeMethod === 'BALANCE') {
+        debitWallet({
+          orderRef: activeOrderRef,
+          amount: activeTotal,
+          reason: `Pembayaran ${itemsPayload.length} paket di CoreBit`,
+        })
+      }
+
+      // If partial stock, auto-refund unfulfilled portion to Saldo CoreBit
+      if (result.overallStatus === 'PARTIAL_STOCK') {
+        const unfulfilledTotal = result.items.reduce((sum, resItem) => {
+          const missedQty = Math.max(0, resItem.requestedQty - resItem.reservedQty)
+          if (missedQty <= 0) return sum
+          const matchedCart = cart.find(
+            (c) => c.productId === resItem.productId && c.durationLabel === resItem.durationLabel,
+          )
+          return sum + (matchedCart ? matchedCart.unitPrice * missedQty : 0)
+        }, 0)
+
+        if (unfulfilledTotal > 0) {
+          const nextBal = creditWallet({
+            orderRef: activeOrderRef,
+            amount: unfulfilledTotal,
+            reason: 'Pengembalian otomatis untuk slot yang sedang habis stok',
+          })
+          setRefundedAmount(unfulfilledTotal)
+          setPostRefundBalance(nextBal)
+        }
+      }
+
+      clearCart()
+      setStage('SUCCESS')
+    } catch (err) {
+      const msg =
+        err instanceof Error
+          ? `${err.message} Dana otomatis diamankan ke Saldo CoreBit.`
+          : 'Verifikasi pembayaran gagal tersambung. Dana otomatis disimpan ke Saldo CoreBit.'
+      let nextBal = walletBalance
+      if (activeMethod !== 'BALANCE') {
+        nextBal = creditWallet({
+          orderRef: activeOrderRef,
+          amount: activeTotal,
+          reason: msg,
+        })
+      }
+      setRefundedAmount(activeTotal)
+      setPostRefundBalance(nextBal)
+      setFailureMessage(msg)
+      clearCart()
+      setStage('FAILED_TO_WALLET')
+    }
   }
 
   const handleProceedPayment = (e: React.FormEvent) => {
@@ -190,16 +361,28 @@ export const CheckoutModal: React.FC = () => {
       setFormError('Masukkan nomor WhatsApp aktif minimal 9 digit untuk pengiriman akses.')
       return
     }
+    if (paymentMethod === 'BALANCE' && walletBalance < grandTotal) {
+      setFormError('Saldo CoreBit tidak mencukupi untuk total pesanan ini.')
+      return
+    }
 
+    const nextOrderRef = `CB-${Date.now().toString().slice(-6)}`
     setFormError('')
     setStockCheckError('')
-    setOrderRef(`CB-${Date.now().toString().slice(-6)}`)
+    setOrderRef(nextOrderRef)
     setPaidTotalSnapshot(grandTotal)
+
+    if (paymentMethod === 'BALANCE') {
+      void runStockAndSellerVerification(nextOrderRef, grandTotal, 'BALANCE', null)
+      return
+    }
+
     setStage('PAY')
   }
 
   const cryptoInfo = CRYPTO_NETWORKS[cryptoNetwork]
-  const displayTotal = stage === 'SUCCESS' ? paidTotalSnapshot : grandTotal
+  const displayTotal =
+    stage === 'SUCCESS' || stage === 'FAILED_TO_WALLET' ? paidTotalSnapshot : grandTotal
   const usdtAmount = (displayTotal / IDR_PER_USDT).toFixed(2)
 
   const handleCopyText = async (text: string, which: 'addr' | 'nominal' | 'receipt') => {
@@ -230,56 +413,7 @@ export const CheckoutModal: React.FC = () => {
       setStockCheckError('Unggah screenshot bukti pembayaran terlebih dahulu sebelum cek stok.')
       return
     }
-
-    setStockCheckError('')
-    setStage('CHECKING_STOCK')
-    setCheckStep(1)
-
-    const itemsPayload = cart.map((item) => ({
-      productId: item.productId,
-      name: item.name,
-      durationLabel: item.durationLabel,
-      quantity: item.quantity,
-    }))
-
-    const formData = new FormData()
-    formData.append('orderRef', orderRef)
-    formData.append('paymentMethod', paymentMethod)
-    if (proofRefNote.trim()) {
-      formData.append('referenceNote', proofRefNote.trim())
-    }
-    formData.append('items', JSON.stringify(itemsPayload))
-    formData.append('proofFile', proofFile)
-
-    try {
-      await new Promise((resolve) => window.setTimeout(resolve, 450))
-      setCheckStep(2)
-
-      const response = await fetch('/api/checkout/verify-stock', {
-        method: 'POST',
-        body: formData,
-      })
-
-      if (!response.ok) {
-        const errBody = (await response.json().catch(() => ({}))) as { error?: string }
-        throw new Error(errBody.error || 'Server gagal memproses bukti pembayaran.')
-      }
-
-      const result = (await response.json()) as StockVerificationResponse
-      await new Promise((resolve) => window.setTimeout(resolve, 450))
-      setCheckStep(3)
-      await new Promise((resolve) => window.setTimeout(resolve, 400))
-
-      applyStockSnapshot(result.updatedStock)
-      setVerificationResult(result)
-      clearCart()
-      setStage('SUCCESS')
-    } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Terjadi kesalahan saat mengirim bukti pembayaran.'
-      setStockCheckError(msg)
-      setStage('UPLOAD_PROOF')
-    }
+    await runStockAndSellerVerification(orderRef, paidTotalSnapshot || grandTotal, paymentMethod, proofFile)
   }
 
   const buildOrderReceiptText = () => {
@@ -290,7 +424,13 @@ export const CheckoutModal: React.FC = () => {
       `Nama: ${customerName}`,
       `WhatsApp: ${customerWhatsapp}`,
       `Opsi Akun: ${accountMode === 'OWN_EMAIL' ? `Email Sendiri (${customerEmail})` : 'Dibuatkan Akun Baru'}`,
-      `Metode Bayar: ${paymentMethod === 'QRIS' ? `QRIS (${MERCHANT_QRIS_NAME})` : cryptoInfo.label}`,
+      `Metode Bayar: ${
+        paymentMethod === 'QRIS'
+          ? `QRIS (${MERCHANT_QRIS_NAME})`
+          : paymentMethod === 'BALANCE'
+            ? 'Saldo CoreBit'
+            : cryptoInfo.label
+      }`,
       `Total: ${formatRupiah(paidTotalSnapshot)}`,
       ...(verificationResult.proof
         ? [`Bukti Pembayaran: ${verificationResult.proof.id} (${verificationResult.proof.fileName})`]
@@ -550,6 +690,38 @@ export const CheckoutModal: React.FC = () => {
                     </button>
                   </div>
 
+                  {walletBalance > 0 && (
+                    <button
+                      type="button"
+                      disabled={walletBalance < grandTotal}
+                      onClick={() => setPaymentMethod('BALANCE')}
+                      className={`mt-2.5 flex min-h-[68px] w-full items-center justify-between gap-3 rounded-2xl border p-3.5 text-left transition-colors ${
+                        walletBalance < grandTotal
+                          ? 'border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8]'
+                          : paymentMethod === 'BALANCE'
+                            ? 'border-[#0F3D91] bg-[#E8F3FF] text-[#0F3D91]'
+                            : 'border-[#DCE8F8] bg-white text-[#435D80] hover:border-[#7DD3FC]'
+                      }`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#0F3D91] shadow-xs">
+                          <Wallet className="h-5 w-5" aria-hidden="true" />
+                        </span>
+                        <div>
+                          <span className="block text-sm font-extrabold">Saldo CoreBit</span>
+                          <span className="block text-[11px]">
+                            {walletBalance >= grandTotal
+                              ? 'Saldo cukup, langsung cek stok tanpa transfer ulang'
+                              : `Saldo tersedia ${formatRupiah(walletBalance)} (belum cukup untuk total ini)`}
+                          </span>
+                        </div>
+                      </div>
+                      <span className="font-mono-num shrink-0 rounded-lg bg-white px-2.5 py-1 text-xs font-extrabold text-[#0F3D91] shadow-xs">
+                        {formatRupiah(walletBalance)}
+                      </span>
+                    </button>
+                  )}
+
                   {paymentMethod === 'CRYPTO' && (
                     <div className="mt-2.5 flex flex-wrap gap-2">
                       {(['TRC20', 'BEP20', 'BASE'] as const).map((net) => (
@@ -582,7 +754,9 @@ export const CheckoutModal: React.FC = () => {
                 >
                   {paymentMethod === 'QRIS'
                     ? 'Tampilkan QRIS Pembayaran'
-                    : `Lanjut Bayar ${usdtAmount} ${cryptoNetwork === 'BASE' ? 'USDC' : 'USDT'}`}
+                    : paymentMethod === 'BALANCE'
+                      ? `Bayar dengan Saldo (${formatRupiah(grandTotal)})`
+                      : `Lanjut Bayar ${usdtAmount} ${cryptoNetwork === 'BASE' ? 'USDC' : 'USDT'}`}
                 </button>
               </form>
             )}
@@ -922,15 +1096,48 @@ export const CheckoutModal: React.FC = () => {
                   <Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />
                 </div>
                 <div>
-                  <span className="inline-block rounded-full bg-[#F3F8FE] px-3 py-1 text-xs font-bold text-[#0369A1]">
-                    Order #{orderRef}
-                  </span>
-                  <h2 id="checkout-title" className="mt-2 text-xl font-extrabold text-[#0B1E3D]">
-                    Memverifikasi Pembayaran & Mengecek Stok Otomatis...
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <span className="inline-block rounded-full bg-[#F3F8FE] px-3 py-1 text-xs font-bold text-[#0369A1]">
+                      Order #{orderRef}
+                    </span>
+                    <span className="font-mono-num inline-block rounded-full bg-[#F1F5F9] px-3 py-1 text-xs font-semibold text-[#475569]">
+                      {String(elapsedSeconds).padStart(2, '0')} dtk
+                    </span>
+                  </div>
+                  <h2 id="checkout-title" className="mt-2.5 text-xl font-extrabold text-[#0B1E3D]">
+                    {checkStep === 1
+                      ? 'Mengirim Data Pembayaran...'
+                      : checkStep === 2
+                        ? 'Mengecek Ketersediaan Stok Live...'
+                        : checkStep === 3
+                          ? 'Menunggu Verifikasi dari Penjual...'
+                          : 'Menyelesaikan Pesanan...'}
                   </h2>
-                  <p className="mt-1 text-xs text-[#435D80]">
-                    Mohon tunggu sebentar, sistem sedang mengecek stok slot real-time untuk pesananmu.
+                  <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[#435D80]">
+                    Mohon jangan tutup halaman ini. Jika pembayaran gagal diverifikasi atau stok
+                    habis, dana otomatis tersimpan ke Saldo CoreBit.
                   </p>
+                </div>
+
+                {/* Smooth Progress Bar */}
+                <div className="mx-auto max-w-md">
+                  <div className="h-2 w-full overflow-hidden rounded-full bg-[#E8F1FC]">
+                    <motion.div
+                      initial={{ width: '15%' }}
+                      animate={{
+                        width:
+                          checkStep === 1
+                            ? '25%'
+                            : checkStep === 2
+                              ? '52%'
+                              : checkStep === 3
+                                ? '82%'
+                                : '96%',
+                      }}
+                      transition={{ duration: 0.7, ease: 'easeOut' }}
+                      className="h-full rounded-full bg-[#0F3D91]"
+                    />
+                  </div>
                 </div>
 
                 <div className="mx-auto max-w-md space-y-2.5 text-left">
@@ -940,7 +1147,9 @@ export const CheckoutModal: React.FC = () => {
                       label:
                         paymentMethod === 'QRIS'
                           ? `Mengunggah bukti QRIS (${MERCHANT_QRIS_NAME})`
-                          : `Mengunggah bukti pembayaran ${cryptoInfo.label}`,
+                          : paymentMethod === 'BALANCE'
+                            ? 'Memvalidasi ketersediaan Saldo CoreBit'
+                            : `Mengunggah bukti pembayaran ${cryptoInfo.label}`,
                     },
                     {
                       step: 2,
@@ -948,10 +1157,14 @@ export const CheckoutModal: React.FC = () => {
                     },
                     {
                       step: 3,
+                      label: `Menunggu verifikasi pembayaran dari penjual (${MERCHANT_QRIS_NAME})`,
+                    },
+                    {
+                      step: 4,
                       label:
                         accountMode === 'OWN_EMAIL'
-                          ? 'Mengunci slot & menyiapkan antrean aktivasi email pribadi'
-                          : 'Mengunci slot & menyiapkan akun siap pakai untuk WhatsApp',
+                          ? 'Mengunci slot & menyiapkan aktivasi email pribadi'
+                          : 'Mengunci slot & menyiapkan akun siap pakai via WhatsApp',
                     },
                   ].map((row) => {
                     const done = checkStep > row.step
@@ -1098,6 +1311,25 @@ export const CheckoutModal: React.FC = () => {
                   </div>
                 </div>
 
+                {refundedAmount > 0 && (
+                  <div className="flex items-center justify-between gap-3 rounded-2xl border border-[#7DD3FC] bg-[#E8F3FF] px-4 py-3 text-left text-xs">
+                    <span className="inline-flex items-center gap-2 font-bold text-[#0F3D91]">
+                      <Wallet className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      Selisih stok kosong masuk Saldo CoreBit: +{formatRupiah(refundedAmount)}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleClose()
+                        setWalletModalOpen(true)
+                      }}
+                      className="shrink-0 rounded-lg bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#0F3D91] shadow-xs"
+                    >
+                      Lihat Saldo
+                    </button>
+                  </div>
+                )}
+
                 <div className="flex flex-col gap-2 pt-1 sm:flex-row">
                   <button
                     type="button"
@@ -1115,6 +1347,70 @@ export const CheckoutModal: React.FC = () => {
                         Salin Ringkasan Order
                       </>
                     )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleClose}
+                    className="min-h-[46px] flex-1 rounded-full bg-[#0F3D91] px-6 text-sm font-bold text-white hover:bg-[#092966]"
+                  >
+                    Kembali ke Toko
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {stage === 'FAILED_TO_WALLET' && (
+              <div className="space-y-5 py-2 text-center">
+                <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-amber-800">
+                  <AlertTriangle className="h-8 w-8" aria-hidden="true" />
+                </div>
+
+                <div>
+                  <span className="inline-block rounded-full bg-amber-50 px-3 py-1 text-xs font-bold text-amber-800">
+                    Order #{orderRef} · Verifikasi Gagal
+                  </span>
+                  <h2 id="checkout-title" className="mt-2 text-2xl font-extrabold text-[#0B1E3D]">
+                    Dana Otomatis Tersimpan di Saldo
+                  </h2>
+                  <p className="mx-auto mt-1.5 max-w-md text-xs leading-relaxed text-[#435D80]">
+                    {failureMessage ||
+                      'Pembayaran tidak dapat diselesaikan saat verifikasi penjual. Dana kamu aman dan otomatis disimpan ke Saldo CoreBit.'}
+                  </p>
+                </div>
+
+                {/* Highlighted Auto-Saved Balance Card */}
+                <div className="overflow-hidden rounded-2xl bg-[#0F3D91] p-5 text-left text-white">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-sky-100">
+                      <Wallet className="h-4 w-4 text-[#7DD3FC]" aria-hidden="true" />
+                      Saldo CoreBit Kamu
+                    </span>
+                    {paymentMethod !== 'BALANCE' && refundedAmount > 0 && (
+                      <span className="font-mono-num rounded-full bg-[#7DD3FC] px-2.5 py-0.5 text-[11px] font-extrabold text-[#08214D]">
+                        +{formatRupiah(refundedAmount)}
+                      </span>
+                    )}
+                  </div>
+                  <p className="font-mono-num mt-2 text-3xl font-extrabold tracking-tight">
+                    {formatRupiah(postRefundBalance)}
+                  </p>
+                  <p className="mt-2 text-[11px] leading-relaxed text-sky-100/85">
+                    Saldo ini otomatis tersimpan di aplikasi dan bisa langsung dipakai untuk
+                    checkout paket lain tanpa perlu transfer ulang.
+                  </p>
+                </div>
+
+                <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      handleClose()
+                      setWalletModalOpen(true)
+                    }}
+                    className="inline-flex min-h-[46px] flex-1 items-center justify-center gap-2 rounded-full border border-[#C5DCF7] bg-white px-5 text-xs font-bold text-[#0F3D91] hover:bg-[#F3F8FE]"
+                  >
+                    <Wallet className="h-4 w-4" aria-hidden="true" />
+                    Lihat Riwayat Saldo
                   </button>
                   <button
                     type="button"

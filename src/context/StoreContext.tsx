@@ -12,6 +12,8 @@ import React, {
 import { SUBSCRIPTIONS, type SubscriptionProduct } from '@/data/subscriptions'
 import { INITIAL_STOCK } from '@/lib/stockStore'
 
+const WALLET_STORAGE_KEY = 'corebit_wallet_v1'
+
 export interface CartItem {
   productId: string
   name: string
@@ -22,6 +24,15 @@ export interface CartItem {
   monogram: string
   accentFrom: string
   accentTo: string
+}
+
+export interface WalletTransaction {
+  id: string
+  orderRef: string
+  type: 'CREDIT_REFUND' | 'DEBIT_PURCHASE'
+  amount: number
+  reason: string
+  createdAt: string
 }
 
 export interface FlyParticle {
@@ -40,6 +51,10 @@ interface StoreContextValue {
   cart: CartItem[]
   wishlist: string[]
   stockMap: Record<string, number>
+  walletBalance: number
+  walletHistory: WalletTransaction[]
+  walletModalOpen: boolean
+  walletBumpKey: number
   promoCode: string
   discountRate: number
   totalItems: number
@@ -53,6 +68,9 @@ interface StoreContextValue {
   cartButtonRef: React.RefObject<HTMLButtonElement | null>
   setCartDrawerOpen: (open: boolean) => void
   setCheckoutOpen: (open: boolean) => void
+  setWalletModalOpen: (open: boolean) => void
+  creditWallet: (entry: { orderRef: string; amount: number; reason: string }) => number
+  debitWallet: (entry: { orderRef: string; amount: number; reason: string }) => boolean
   addToCart: (
     product: SubscriptionProduct,
     options?: {
@@ -78,6 +96,11 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [cart, setCart] = useState<CartItem[]>([])
   const [wishlist, setWishlist] = useState<string[]>([])
   const [stockMap, setStockMap] = useState<Record<string, number>>(INITIAL_STOCK)
+  const [walletBalance, setWalletBalance] = useState(0)
+  const [walletHistory, setWalletHistory] = useState<WalletTransaction[]>([])
+  const [walletHydrated, setWalletHydrated] = useState(false)
+  const [walletModalOpen, setWalletModalOpen] = useState(false)
+  const [walletBumpKey, setWalletBumpKey] = useState(0)
   const [promoCode, setPromoCode] = useState('')
   const [discountRate, setDiscountRate] = useState(0)
   const [cartDrawerOpen, setCartDrawerOpen] = useState(false)
@@ -85,6 +108,42 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [cartBumpKey, setCartBumpKey] = useState(0)
   const [flyParticles, setFlyParticles] = useState<FlyParticle[]>([])
   const cartButtonRef = useRef<HTMLButtonElement | null>(null)
+
+  // Hydrate persistent wallet balance from localStorage
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(WALLET_STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          balance?: number
+          history?: WalletTransaction[]
+        }
+        if (typeof parsed.balance === 'number' && parsed.balance >= 0) {
+          setWalletBalance(Math.round(parsed.balance))
+        }
+        if (Array.isArray(parsed.history)) {
+          setWalletHistory(parsed.history.slice(0, 30))
+        }
+      }
+    } catch {
+      // Ignore storage errors
+    } finally {
+      setWalletHydrated(true)
+    }
+  }, [])
+
+  // Persist wallet balance changes
+  useEffect(() => {
+    if (!walletHydrated) return
+    try {
+      window.localStorage.setItem(
+        WALLET_STORAGE_KEY,
+        JSON.stringify({ balance: walletBalance, history: walletHistory }),
+      )
+    } catch {
+      // Ignore quota errors
+    }
+  }, [walletBalance, walletHistory, walletHydrated])
 
   useEffect(() => {
     let active = true
@@ -102,6 +161,53 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       active = false
     }
   }, [])
+
+  const creditWallet = useCallback(
+    (entry: { orderRef: string; amount: number; reason: string }) => {
+      const cleanAmount = Math.max(0, Math.round(entry.amount))
+      if (cleanAmount <= 0) return walletBalance
+
+      const nextBalance = walletBalance + cleanAmount
+      setWalletBalance(nextBalance)
+      setWalletHistory((prev) => [
+        {
+          id: `WLT-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          orderRef: entry.orderRef,
+          type: 'CREDIT_REFUND',
+          amount: cleanAmount,
+          reason: entry.reason,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.slice(0, 29),
+      ])
+      setWalletBumpKey((k) => k + 1)
+      return nextBalance
+    },
+    [walletBalance],
+  )
+
+  const debitWallet = useCallback(
+    (entry: { orderRef: string; amount: number; reason: string }) => {
+      const cleanAmount = Math.max(0, Math.round(entry.amount))
+      if (cleanAmount <= 0 || cleanAmount > walletBalance) return false
+
+      setWalletBalance((prev) => Math.max(0, prev - cleanAmount))
+      setWalletHistory((prev) => [
+        {
+          id: `WLT-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          orderRef: entry.orderRef,
+          type: 'DEBIT_PURCHASE',
+          amount: cleanAmount,
+          reason: entry.reason,
+          createdAt: new Date().toISOString(),
+        },
+        ...prev.slice(0, 29),
+      ])
+      setWalletBumpKey((k) => k + 1)
+      return true
+    },
+    [walletBalance],
+  )
 
   const triggerFly = useCallback(
     (
@@ -285,6 +391,10 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     cart,
     wishlist,
     stockMap,
+    walletBalance,
+    walletHistory,
+    walletModalOpen,
+    walletBumpKey,
     promoCode,
     discountRate,
     ...totals,
@@ -295,6 +405,9 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     cartButtonRef,
     setCartDrawerOpen,
     setCheckoutOpen,
+    setWalletModalOpen,
+    creditWallet,
+    debitWallet,
     addToCart,
     addBundleToCart,
     decrementItem,
