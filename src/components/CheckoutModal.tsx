@@ -107,9 +107,11 @@ export const CheckoutModal: React.FC = () => {
   const [refundedAmount, setRefundedAmount] = useState(0)
   const [postRefundBalance, setPostRefundBalance] = useState(0)
   const [failureMessage, setFailureMessage] = useState('')
+  const [adminDeliveryNote, setAdminDeliveryNote] = useState('')
   const [verificationResult, setVerificationResult] = useState<StockVerificationResponse | null>(
     null,
   )
+  const pollCancelledRef = useRef(false)
 
   const [proofFile, setProofFile] = useState<File | null>(null)
   const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null)
@@ -184,8 +186,15 @@ export const CheckoutModal: React.FC = () => {
     setProofPreviewUrl(URL.createObjectURL(file))
   }
 
+  useEffect(() => {
+    return () => {
+      pollCancelledRef.current = true
+    }
+  }, [])
+
   const handleClose = () => {
     if (stage === 'CHECKING_STOCK') return
+    pollCancelledRef.current = true
     setCheckoutOpen(false)
     if (stage === 'SUCCESS' || stage === 'FAILED_TO_WALLET') {
       setStage('FORM')
@@ -200,6 +209,7 @@ export const CheckoutModal: React.FC = () => {
       setRefundedAmount(0)
       setPostRefundBalance(0)
       setFailureMessage('')
+      setAdminDeliveryNote('')
     }
     setFormError('')
     setStockCheckError('')
@@ -211,9 +221,11 @@ export const CheckoutModal: React.FC = () => {
     activeMethod: PaymentMethod,
     activeProofFile: File | null,
   ) => {
+    pollCancelledRef.current = false
     setStockCheckError('')
     setRefundedAmount(0)
     setFailureMessage('')
+    setAdminDeliveryNote('')
     setStage('CHECKING_STOCK')
     setCheckStep(1)
 
@@ -223,10 +235,18 @@ export const CheckoutModal: React.FC = () => {
       durationLabel: item.durationLabel,
       quantity: item.quantity,
     }))
+    const cartSnapshot = [...cart]
 
     const formData = new FormData()
     formData.append('orderRef', activeOrderRef)
     formData.append('paymentMethod', activeMethod)
+    formData.append('cryptoNetwork', cryptoNetwork)
+    formData.append('customerName', customerName.trim())
+    if (customerEmail.trim()) formData.append('customerEmail', customerEmail.trim())
+    formData.append('customerWhatsapp', customerWhatsapp.trim())
+    formData.append('accountMode', accountMode)
+    if (preferredNote.trim()) formData.append('preferredNote', preferredNote.trim())
+    formData.append('totalAmount', String(activeTotal))
     if (proofRefNote.trim()) {
       formData.append('referenceNote', proofRefNote.trim())
     }
@@ -235,42 +255,35 @@ export const CheckoutModal: React.FC = () => {
       formData.append('proofFile', activeProofFile)
     }
 
-    try {
-      // Step 1: Upload proof / check wallet (~2.0s)
-      await new Promise((resolve) => window.setTimeout(resolve, 2000))
-      setCheckStep(2)
+    const finalizeDecision = async (payload: {
+      status: 'APPROVED' | 'REJECTED_TO_BALANCE'
+      stockResult?: StockVerificationResponse | null
+      adminNote?: string | null
+      failureReason?: string | null
+    }) => {
+      setCheckStep(4)
+      await new Promise((resolve) => window.setTimeout(resolve, 1400))
+      if (pollCancelledRef.current) return
 
-      // Step 2: Check live server stock (~2.8s minimum so buyer clearly sees stock checking)
-      const [response] = await Promise.all([
-        fetch('/api/checkout/verify-stock', {
-          method: 'POST',
-          body: formData,
-        }),
-        new Promise((resolve) => window.setTimeout(resolve, 2800)),
-      ])
-
-      if (!response.ok) {
-        const errBody = (await response.json().catch(() => ({}))) as { error?: string }
-        throw new Error(errBody.error || 'Server gagal memproses verifikasi pembayaran.')
+      if (payload.stockResult?.updatedStock) {
+        applyStockSnapshot(payload.stockResult.updatedStock)
+      }
+      if (payload.stockResult) {
+        setVerificationResult(payload.stockResult)
+      }
+      if (payload.adminNote) {
+        setAdminDeliveryNote(payload.adminNote)
       }
 
-      const result = (await response.json()) as StockVerificationResponse
-
-      // Step 3: Waiting for seller verification (~3.8s)
-      setCheckStep(3)
-      await new Promise((resolve) => window.setTimeout(resolve, 3800))
-
-      // Step 4: Finalizing slot / wallet sync (~1.8s)
-      setCheckStep(4)
-      await new Promise((resolve) => window.setTimeout(resolve, 1800))
-
-      applyStockSnapshot(result.updatedStock)
-      setVerificationResult(result)
-
-      if (result.sellerVerification === 'FAILED' || result.refundedToBalance) {
+      if (
+        payload.status === 'REJECTED_TO_BALANCE' ||
+        payload.stockResult?.sellerVerification === 'FAILED' ||
+        payload.stockResult?.refundedToBalance
+      ) {
         const reason =
-          result.failureReason ||
-          'Pembayaran gagal diverifikasi oleh penjual. Dana otomatis disimpan ke Saldo CoreBit.'
+          payload.failureReason ||
+          payload.stockResult?.failureReason ||
+          'Pembayaran gagal diverifikasi oleh admin. Dana otomatis disimpan ke Saldo CoreBit.'
         let nextBal = walletBalance
         if (activeMethod !== 'BALANCE') {
           nextBal = creditWallet({
@@ -287,7 +300,6 @@ export const CheckoutModal: React.FC = () => {
         return
       }
 
-      // Payment verified! Deduct balance if paid using Saldo CoreBit
       if (activeMethod === 'BALANCE') {
         debitWallet({
           orderRef: activeOrderRef,
@@ -296,12 +308,11 @@ export const CheckoutModal: React.FC = () => {
         })
       }
 
-      // If partial stock, auto-refund unfulfilled portion to Saldo CoreBit
-      if (result.overallStatus === 'PARTIAL_STOCK') {
-        const unfulfilledTotal = result.items.reduce((sum, resItem) => {
+      if (payload.stockResult?.overallStatus === 'PARTIAL_STOCK') {
+        const unfulfilledTotal = payload.stockResult.items.reduce((sum, resItem) => {
           const missedQty = Math.max(0, resItem.requestedQty - resItem.reservedQty)
           if (missedQty <= 0) return sum
-          const matchedCart = cart.find(
+          const matchedCart = cartSnapshot.find(
             (c) => c.productId === resItem.productId && c.durationLabel === resItem.durationLabel,
           )
           return sum + (matchedCart ? matchedCart.unitPrice * missedQty : 0)
@@ -320,7 +331,85 @@ export const CheckoutModal: React.FC = () => {
 
       clearCart()
       setStage('SUCCESS')
+    }
+
+    try {
+      // Step 1: Upload proof / submit order to server (~1.8s)
+      await new Promise((resolve) => window.setTimeout(resolve, 1800))
+      if (pollCancelledRef.current) return
+      setCheckStep(2)
+
+      // Step 2: Register order & initial stock check (~2.2s)
+      const [response] = await Promise.all([
+        fetch('/api/checkout/verify-stock', {
+          method: 'POST',
+          body: formData,
+        }),
+        new Promise((resolve) => window.setTimeout(resolve, 2200)),
+      ])
+      if (pollCancelledRef.current) return
+
+      if (!response.ok) {
+        const errBody = (await response.json().catch(() => ({}))) as { error?: string }
+        throw new Error(errBody.error || 'Server gagal memproses verifikasi pembayaran.')
+      }
+
+      const initialData = (await response.json()) as {
+        orderRef: string
+        status: 'PENDING_ADMIN' | 'APPROVED' | 'REJECTED_TO_BALANCE'
+        stockResult?: StockVerificationResponse | null
+        adminNote?: string | null
+        failureReason?: string | null
+      }
+
+      // Step 3: Waiting for live Admin confirmation
+      setCheckStep(3)
+
+      if (initialData.status === 'APPROVED' || initialData.status === 'REJECTED_TO_BALANCE') {
+        await new Promise((resolve) => window.setTimeout(resolve, 2400))
+        if (pollCancelledRef.current) return
+        await finalizeDecision({
+          status: initialData.status,
+          stockResult: initialData.stockResult,
+          adminNote: initialData.adminNote,
+          failureReason: initialData.failureReason,
+        })
+        return
+      }
+
+      // Real-time polling until Admin clicks Approve or Reject in /admin
+      while (!pollCancelledRef.current) {
+        await new Promise((resolve) => window.setTimeout(resolve, 2500))
+        if (pollCancelledRef.current) return
+
+        try {
+          const pollRes = await fetch(
+            `/api/orders/${encodeURIComponent(initialData.orderRef)}`,
+            { cache: 'no-store' },
+          )
+          if (!pollRes.ok) continue
+          const pollData = (await pollRes.json()) as {
+            status: 'PENDING_ADMIN' | 'APPROVED' | 'REJECTED_TO_BALANCE'
+            stockResult?: StockVerificationResponse | null
+            adminNote?: string | null
+            failureReason?: string | null
+          }
+
+          if (pollData.status === 'APPROVED' || pollData.status === 'REJECTED_TO_BALANCE') {
+            await finalizeDecision({
+              status: pollData.status,
+              stockResult: pollData.stockResult,
+              adminNote: pollData.adminNote,
+              failureReason: pollData.failureReason,
+            })
+            return
+          }
+        } catch {
+          // Retry poll silently on transient hiccup
+        }
+      }
     } catch (err) {
+      if (pollCancelledRef.current) return
       const msg =
         err instanceof Error
           ? `${err.message} Dana otomatis diamankan ke Saldo CoreBit.`
@@ -1252,12 +1341,19 @@ export const CheckoutModal: React.FC = () => {
                     <span className="inline-flex min-w-0 items-center gap-2 font-bold text-[#0F3D91]">
                       <FileCheck2 className="h-4 w-4 shrink-0" aria-hidden="true" />
                       <span className="truncate">
-                        Bukti diterima: {verificationResult.proof.fileName}
+                        Bukti terverifikasi admin: {verificationResult.proof.fileName}
                       </span>
                     </span>
                     <span className="font-mono-num shrink-0 rounded-md bg-white px-2 py-0.5 text-[10px] font-bold text-[#0369A1]">
                       {verificationResult.proof.id}
                     </span>
+                  </div>
+                )}
+
+                {adminDeliveryNote && (
+                  <div className="rounded-2xl border border-[#7DD3FC] bg-[#E8F3FF] px-4 py-3 text-left text-xs text-[#0B1E3D]">
+                    <p className="text-[11px] font-extrabold text-[#0F3D91]">Catatan dari Admin</p>
+                    <p className="mt-0.5 leading-relaxed">{adminDeliveryNote}</p>
                   </div>
                 )}
 

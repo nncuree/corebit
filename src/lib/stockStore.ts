@@ -71,6 +71,13 @@ export function getStockSnapshot(): Record<string, number> {
   return { ...ensureStockStore() }
 }
 
+export function setProductStock(productId: string, nextQty: number): Record<string, number> {
+  const store = ensureStockStore()
+  const safeQty = Math.max(0, Math.min(999, Math.floor(Number(nextQty) || 0)))
+  store[productId] = safeQty
+  return { ...store }
+}
+
 function buildSlotCode(productId: string, index: number): string {
   const prefix = productId.replace(/[^a-z0-9]/gi, '').slice(0, 4).toUpperCase() || 'ITEM'
   const suffix = Math.floor(1000 + Math.random() * 9000)

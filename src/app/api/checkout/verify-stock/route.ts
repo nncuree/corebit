@@ -2,12 +2,12 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { NextResponse } from 'next/server'
+import { createOrderRecord, rejectOrderByAdmin } from '@/lib/orderStore'
 import {
   getStockSnapshot,
-  MERCHANT_QRIS_NAME,
   verifyAndReserveStock,
+  type PaymentProofMeta,
   type StockCheckRequestItem,
-  type StockVerificationResponse,
 } from '@/lib/stockStore'
 
 export const runtime = 'nodejs'
@@ -36,7 +36,23 @@ export async function POST(request: Request) {
     const rawOrderRef = String(formData.get('orderRef') || '').trim()
     const safeOrderRef =
       rawOrderRef.replace(/[^a-zA-Z0-9-]/g, '').slice(0, 24) || `CB-${Date.now().toString().slice(-6)}`
-    const paymentMethod = String(formData.get('paymentMethod') || 'QRIS').toUpperCase()
+    const paymentMethodRaw = String(formData.get('paymentMethod') || 'QRIS').toUpperCase()
+    const paymentMethod: 'QRIS' | 'CRYPTO' | 'BALANCE' =
+      paymentMethodRaw === 'CRYPTO'
+        ? 'CRYPTO'
+        : paymentMethodRaw === 'BALANCE'
+          ? 'BALANCE'
+          : 'QRIS'
+    const cryptoNetwork = String(formData.get('cryptoNetwork') || '').trim().slice(0, 20)
+    const customerName = String(formData.get('customerName') || 'Pembeli').trim().slice(0, 80)
+    const customerEmail = String(formData.get('customerEmail') || '').trim().slice(0, 120)
+    const customerWhatsapp = String(formData.get('customerWhatsapp') || '').trim().slice(0, 32)
+    const accountMode: 'OWN_EMAIL' | 'MANAGED_ACCOUNT' =
+      String(formData.get('accountMode') || 'OWN_EMAIL') === 'MANAGED_ACCOUNT'
+        ? 'MANAGED_ACCOUNT'
+        : 'OWN_EMAIL'
+    const preferredNote = String(formData.get('preferredNote') || '').trim().slice(0, 120)
+    const totalAmount = Math.max(0, Math.round(Number(formData.get('totalAmount') || 0)))
     const referenceNote = String(formData.get('referenceNote') || '').trim().slice(0, 120)
     const rawItems = String(formData.get('items') || '')
     const proofEntry = formData.get('proofFile')
@@ -71,7 +87,7 @@ export async function POST(request: Request) {
       )
     }
 
-    let proofMeta: StockVerificationResponse['proof'] = undefined
+    let proofMeta: (PaymentProofMeta & { previewDataUrl?: string }) | undefined
 
     if (!isBalancePayment) {
       if (!(proofEntry instanceof File) || proofEntry.size === 0) {
@@ -81,7 +97,8 @@ export async function POST(request: Request) {
         )
       }
 
-      const ext = ALLOWED_MIME_EXT[proofEntry.type.toLowerCase()]
+      const mime = proofEntry.type.toLowerCase()
+      const ext = ALLOWED_MIME_EXT[mime]
       if (!ext) {
         return NextResponse.json(
           { error: 'Format bukti harus gambar JPG, PNG, atau WEBP.' },
@@ -105,52 +122,92 @@ export async function POST(request: Request) {
       const buffer = Buffer.from(await proofEntry.arrayBuffer())
       await writeFile(path.join(baseUploadsDir, savedFileName), buffer)
 
+      // Store inline data URL preview so admin panel displays proof cleanly locally & on Vercel
+      const previewDataUrl = `data:${mime};base64,${buffer.toString('base64')}`
+
       proofMeta = {
         id: proofId,
         fileName: proofEntry.name || savedFileName,
         sizeBytes: proofEntry.size,
         ...(referenceNote ? { referenceNote } : {}),
+        previewDataUrl,
       }
     }
 
-    // Seller verification rejection check (supports explicit failed verification testing via note "GAGAL" / "FAILED")
-    const isRejectedBySeller = /\b(gagal|failed|reject|batal)\b/i.test(referenceNote)
-    if (isRejectedBySeller) {
-      const snapshot = getStockSnapshot()
-      const failedResponse: StockVerificationResponse = {
+    // Balance payments are already pre-verified funds inside the app: verify stock immediately and log for admin
+    if (isBalancePayment) {
+      const verification = verifyAndReserveStock(safeOrderRef, sanitizedItems)
+      const status = verification.overallStatus === 'OUT_OF_STOCK' ? 'REJECTED_TO_BALANCE' : 'APPROVED'
+      createOrderRecord({
         orderRef: safeOrderRef,
-        merchantName: MERCHANT_QRIS_NAME,
-        checkedAt: new Date().toISOString(),
-        overallStatus: 'OUT_OF_STOCK',
-        sellerVerification: 'FAILED',
-        failureReason:
-          'Verifikasi pembayaran dari penjual gagal diproses. Dana otomatis tersimpan ke Saldo CoreBit kamu.',
-        refundedToBalance: true,
-        items: sanitizedItems.map((it) => ({
-          productId: it.productId,
-          name: it.name,
-          durationLabel: it.durationLabel,
-          requestedQty: it.quantity,
-          reservedQty: 0,
-          remainingStock: typeof snapshot[it.productId] === 'number' ? snapshot[it.productId] : 0,
-          stockStatus: 'RESTOCK_QUEUE',
-          slotCodes: [],
-          note: 'Transaksi dibatalkan saat verifikasi penjual, dana masuk ke Saldo CoreBit.',
-        })),
-        updatedStock: snapshot,
-        ...(proofMeta ? { proof: proofMeta } : {}),
-      }
-      return NextResponse.json(failedResponse)
+        status,
+        customerName,
+        customerEmail: customerEmail || undefined,
+        customerWhatsapp,
+        accountMode,
+        preferredNote: preferredNote || undefined,
+        paymentMethod: 'BALANCE',
+        totalAmount,
+        items: sanitizedItems,
+        stockResult: verification,
+        failureReason: verification.failureReason,
+      })
+
+      return NextResponse.json({
+        orderRef: safeOrderRef,
+        status,
+        stockResult: verification,
+      })
     }
 
-    const verification = verifyAndReserveStock(safeOrderRef, sanitizedItems)
+    // Save QRIS / Crypto order as PENDING_ADMIN so Admin can inspect proof & confirm/reject in /admin
+    const order = createOrderRecord({
+      orderRef: safeOrderRef,
+      status: 'PENDING_ADMIN',
+      customerName,
+      customerEmail: customerEmail || undefined,
+      customerWhatsapp,
+      accountMode,
+      preferredNote: preferredNote || undefined,
+      paymentMethod,
+      cryptoNetwork: paymentMethod === 'CRYPTO' ? cryptoNetwork || 'TRC20' : undefined,
+      totalAmount,
+      items: sanitizedItems,
+      proof: proofMeta,
+    })
+
+    // Allow explicit test keyword "GAGAL" / "FAILED" to auto-reject into Saldo for quick testing
+    if (/\b(gagal|failed|reject|batal)\b/i.test(referenceNote)) {
+      const rejected = rejectOrderByAdmin(
+        safeOrderRef,
+        'Verifikasi pembayaran gagal diproses. Dana otomatis tersimpan ke Saldo CoreBit kamu.',
+      )
+      if (rejected.ok) {
+        return NextResponse.json({
+          orderRef: safeOrderRef,
+          status: rejected.order.status,
+          stockResult: rejected.order.stockResult,
+          failureReason: rejected.order.failureReason,
+        })
+      }
+    }
+
     return NextResponse.json({
-      ...verification,
-      ...(proofMeta ? { proof: proofMeta } : {}),
+      orderRef: order.orderRef,
+      status: order.status,
+      updatedStock: getStockSnapshot(),
+      proof: proofMeta
+        ? {
+            id: proofMeta.id,
+            fileName: proofMeta.fileName,
+            sizeBytes: proofMeta.sizeBytes,
+            referenceNote: proofMeta.referenceNote,
+          }
+        : undefined,
     })
   } catch {
     return NextResponse.json(
-      { error: 'Gagal menyimpan bukti pembayaran atau mengecek stok.' },
+      { error: 'Gagal menyimpan bukti pembayaran atau membuat antrean konfirmasi.' },
       { status: 500 },
     )
   }
