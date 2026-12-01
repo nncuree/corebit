@@ -76,9 +76,6 @@ export default function HomePage() {
                 Toko langganan digital untuk AI Tools, Design & Creative, dan Entertainment dalam
                 satu tempat yang praktis.
               </p>
-              <p className="font-mono-num mt-3 text-xs font-semibold text-[#0F3D91]">
-                corebit.my.id
-              </p>
             </div>
 
             {/* 4 Evenly-Aligned Link Columns (4 items each for crisp horizontal baseline) */}
@@ -177,9 +174,6 @@ export default function HomePage() {
                       Keunggulan
                     </a>
                   </li>
-                  <li className="text-xs font-semibold text-[#0F3D91]">
-                    Promo: <span className="font-mono-num">COREBIT10</span>
-                  </li>
                 </ul>
               </div>
             </div>
@@ -188,7 +182,7 @@ export default function HomePage() {
           {/* Clean Bottom Bar */}
           <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-[#E6EAF0] pt-5 pb-[env(safe-area-inset-bottom)] text-xs text-[#64748B] sm:flex-row sm:items-center">
             <p className="font-medium text-[#475569]">CoreBit Digital Products</p>
-            <p>© 2026 CoreBit · Semua hak dilindungi</p>
+            <p>© 2026 CoreBit</p>
           </div>
         </div>
       </footer>
