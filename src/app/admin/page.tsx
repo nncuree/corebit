@@ -1,12 +1,12 @@
 'use client'
 
-import React, { useCallback, useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
   Check,
   Clock,
   ExternalLink,
-  Image as ImageIcon,
+  Eye,
   Loader2,
   Lock,
   LogOut,
@@ -14,7 +14,7 @@ import {
   Minus,
   Plus,
   RefreshCw,
-  Wallet,
+  Search,
   X,
 } from 'lucide-react'
 import { formatRupiah, SUBSCRIPTIONS } from '@/data/subscriptions'
@@ -63,13 +63,14 @@ export default function AdminDashboardPage() {
   const [loggingIn, setLoggingIn] = useState(false)
 
   const [tab, setTab] = useState<AdminTab>('PENDING')
+  const [searchQuery, setSearchQuery] = useState('')
   const [data, setData] = useState<AdminOrdersResponse | null>(null)
   const [loadingOrders, setLoadingOrders] = useState(false)
   const [actionBusyRef, setActionBusyRef] = useState<string | null>(null)
   const [stockBusyId, setStockBusyId] = useState<string | null>(null)
-  const [notesByRef, setNotesByRef] = useState<Record<string, string>>({})
   const [actionFeedback, setActionFeedback] = useState<string>('')
-  const [zoomedProof, setZoomedProof] = useState<{ url: string; label: string } | null>(null)
+  const [inspectedOrder, setInspectedOrder] = useState<OrderRecord | null>(null)
+  const [modalNote, setModalNote] = useState('')
 
   const fetchAdminData = useCallback(async (silent = false) => {
     if (!silent) setLoadingOrders(true)
@@ -115,13 +116,13 @@ export default function AdminDashboardPage() {
   }, [authenticated, fetchAdminData])
 
   useEffect(() => {
-    if (!zoomedProof) return
+    if (!inspectedOrder) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setZoomedProof(null)
+      if (e.key === 'Escape') setInspectedOrder(null)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [zoomedProof])
+  }, [inspectedOrder])
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -154,17 +155,18 @@ export default function AdminDashboardPage() {
     setData(null)
   }
 
-  const handleOrderDecision = async (orderRef: string, action: 'APPROVE' | 'REJECT') => {
+  const handleOrderDecision = async (
+    orderRef: string,
+    action: 'APPROVE' | 'REJECT',
+    noteText = '',
+  ) => {
     setActionBusyRef(orderRef)
     setActionFeedback('')
     try {
       const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderRef)}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action,
-          note: notesByRef[orderRef] || '',
-        }),
+        body: JSON.stringify({ action, note: noteText }),
       })
       const json = (await res.json().catch(() => ({}))) as { error?: string }
       if (!res.ok) {
@@ -174,8 +176,10 @@ export default function AdminDashboardPage() {
       setActionFeedback(
         action === 'APPROVE'
           ? `Order #${orderRef} dikonfirmasi.`
-          : `Order #${orderRef} ditolak, dana masuk Saldo pembeli.`,
+          : `Order #${orderRef} ditolak, dana otomatis masuk Saldo pembeli.`,
       )
+      setInspectedOrder(null)
+      setModalNote('')
       await fetchAdminData(true)
     } catch {
       setActionFeedback('Gagal terhubung ke server.')
@@ -199,6 +203,32 @@ export default function AdminDashboardPage() {
       setStockBusyId(null)
     }
   }
+
+  const orders = data?.orders ?? []
+  const stock = data?.stock ?? {}
+  const summary = data?.summary ?? {
+    totalOrders: 0,
+    pendingCount: 0,
+    approvedCount: 0,
+    rejectedCount: 0,
+    confirmedRevenue: 0,
+  }
+
+  const visibleOrders = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase()
+    return orders.filter((order) => {
+      if (tab === 'PENDING' && order.status !== 'PENDING_ADMIN') return false
+      if (tab === 'APPROVED' && order.status !== 'APPROVED') return false
+      if (tab === 'REJECTED' && order.status !== 'REJECTED_TO_BALANCE') return false
+      if (q) {
+        const hay = `${order.orderRef} ${order.customerName} ${order.customerWhatsapp} ${
+          order.customerEmail || ''
+        } ${order.items.map((i) => i.name).join(' ')}`.toLowerCase()
+        if (!hay.includes(q)) return false
+      }
+      return true
+    })
+  }, [orders, tab, searchQuery])
 
   if (!authChecked) {
     return (
@@ -271,33 +301,16 @@ export default function AdminDashboardPage() {
     )
   }
 
-  const orders = data?.orders ?? []
-  const stock = data?.stock ?? {}
-  const summary = data?.summary ?? {
-    totalOrders: 0,
-    pendingCount: 0,
-    approvedCount: 0,
-    rejectedCount: 0,
-    confirmedRevenue: 0,
-  }
-
-  const visibleOrders = orders.filter((order) => {
-    if (tab === 'PENDING') return order.status === 'PENDING_ADMIN'
-    if (tab === 'APPROVED') return order.status === 'APPROVED'
-    if (tab === 'REJECTED') return order.status === 'REJECTED_TO_BALANCE'
-    return true
-  })
-
   return (
     <div className="min-h-screen bg-[#F7F8FA] text-[#0B1E3D]">
       {/* Slim Sticky Admin Header */}
       <header className="sticky top-0 z-30 bg-[#0F3D91] text-white">
-        <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#7DD3FC] text-xs font-extrabold text-[#08214D]">
               CB
             </span>
-            <span className="text-sm font-extrabold">CoreBit Admin</span>
+            <span className="text-sm font-extrabold tracking-tight">CoreBit Admin</span>
             <span className="hidden items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-sky-100 sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
               Live
@@ -336,8 +349,8 @@ export default function AdminDashboardPage() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-5xl space-y-4 px-4 py-5 sm:px-6">
-        {/* Compact Single-Bar Summary Strip */}
+      <main className="mx-auto max-w-6xl space-y-4 px-4 py-5 sm:px-6">
+        {/* Compact Summary Strip */}
         <div className="grid grid-cols-2 divide-y divide-[#EEF2F6] overflow-hidden rounded-2xl border border-[#E6EAF0] bg-white sm:grid-cols-4 sm:divide-x sm:divide-y-0">
           <div className="px-4 py-3">
             <p className="text-[11px] font-medium text-[#64748B]">Menunggu</p>
@@ -384,90 +397,153 @@ export default function AdminDashboardPage() {
           </div>
         )}
 
-        {/* Slim Filter Tabs */}
-        <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5">
-          {(
-            [
-              ['PENDING', `Menunggu (${summary.pendingCount})`],
-              ['ALL', `Semua (${summary.totalOrders})`],
-              ['APPROVED', `Sukses (${summary.approvedCount})`],
-              ['REJECTED', `Masuk Saldo (${summary.rejectedCount})`],
-              ['STOCK', 'Stok'],
-            ] as const
-          ).map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setTab(id)}
-              className={`h-9 shrink-0 whitespace-nowrap rounded-full px-3.5 text-xs font-bold transition-colors ${
-                tab === id
-                  ? 'bg-[#0F3D91] text-white'
-                  : 'border border-[#E6EAF0] bg-white text-[#475569] hover:text-[#0F3D91]'
-              }`}
-            >
-              {label}
-            </button>
-          ))}
+        {/* Balanced Toolbar: Tabs on Left, Search on Right */}
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:pb-0">
+            {(
+              [
+                ['PENDING', `Menunggu (${summary.pendingCount})`],
+                ['ALL', `Semua (${summary.totalOrders})`],
+                ['APPROVED', `Sukses (${summary.approvedCount})`],
+                ['REJECTED', `Masuk Saldo (${summary.rejectedCount})`],
+                ['STOCK', 'Stok'],
+              ] as const
+            ).map(([id, label]) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setTab(id)}
+                className={`h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-xs font-bold transition-colors ${
+                  tab === id
+                    ? 'bg-[#0F3D91] text-white'
+                    : 'border border-[#E6EAF0] bg-white text-[#475569] hover:text-[#0F3D91]'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {tab !== 'STOCK' && (
+            <div className="relative w-full sm:w-64">
+              <Search
+                className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
+                aria-hidden="true"
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari order, nama, WA..."
+                className="h-9 w-full rounded-lg border border-[#E6EAF0] bg-white pl-8 pr-3 text-xs text-[#0B1E3D] placeholder-[#94A3B8]"
+              />
+            </div>
+          )}
         </div>
 
-        {/* Compact Order List */}
+        {/* Orders Table (Desktop) + Clean Cards (Mobile) */}
         {tab !== 'STOCK' ? (
           visibleOrders.length === 0 ? (
-            <div className="rounded-2xl border border-[#E6EAF0] bg-white px-5 py-10 text-center">
+            <div className="rounded-2xl border border-[#E6EAF0] bg-white px-5 py-12 text-center">
               <Clock className="mx-auto h-7 w-7 text-[#94A3B8]" aria-hidden="true" />
               <p className="mt-2 text-xs font-bold text-[#0B1E3D]">
                 {tab === 'PENDING'
                   ? 'Belum ada pembayaran menunggu konfirmasi'
-                  : 'Belum ada data pesanan'}
+                  : 'Tidak ada pesanan yang cocok'}
               </p>
             </div>
           ) : (
-            <div className="divide-y divide-[#EEF2F6] overflow-hidden rounded-2xl border border-[#E6EAF0] bg-white">
-              {visibleOrders.map((order) => {
-                const isPending = order.status === 'PENDING_ADMIN'
-                const isApproved = order.status === 'APPROVED'
-                const busy = actionBusyRef === order.orderRef
+            <div className="overflow-hidden rounded-2xl border border-[#E6EAF0] bg-white">
+              {/* Desktop Aligned Data Table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="border-b border-[#E6EAF0] bg-[#F8FAFC] text-[11px] font-bold uppercase tracking-wider text-[#64748B]">
+                      <th className="px-4 py-3">Order</th>
+                      <th className="px-4 py-3">Pembeli</th>
+                      <th className="px-4 py-3">Paket</th>
+                      <th className="px-4 py-3 text-right">Total</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-[#EEF2F6]">
+                    {visibleOrders.map((order) => {
+                      const isPending = order.status === 'PENDING_ADMIN'
+                      const isApproved = order.status === 'APPROVED'
+                      const busy = actionBusyRef === order.orderRef
 
-                return (
-                  <div key={order.orderRef} className="p-3.5 sm:px-5 sm:py-4">
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      {/* Left: Small Proof Thumb + Compact Order Info */}
-                      <div className="flex min-w-0 items-start gap-3">
-                        {order.proof?.previewDataUrl ? (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setZoomedProof({
-                                url: order.proof!.previewDataUrl!,
-                                label: `Bukti #${order.orderRef} (${order.proof!.fileName})`,
-                              })
-                            }
-                            title="Klik untuk perbesar bukti"
-                            className="group relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[#DCE8F8] bg-[#F8FAFC]"
-                          >
-                            <img
-                              src={order.proof.previewDataUrl}
-                              alt={`Bukti #${order.orderRef}`}
-                              className="h-full w-full object-cover transition-transform group-hover:scale-105"
-                            />
-                            <span className="absolute inset-0 flex items-center justify-center bg-[#0B1E3D]/35 opacity-0 transition-opacity group-hover:opacity-100">
-                              <ImageIcon className="h-4 w-4 text-white" aria-hidden="true" />
-                            </span>
-                          </button>
-                        ) : (
-                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-[#EFF6FF] text-[#0F3D91]">
-                            <Wallet className="h-5 w-5" aria-hidden="true" />
-                          </span>
-                        )}
-
-                        <div className="min-w-0 flex-1 space-y-1">
-                          {/* Row 1: Ref + Status + Method + Time */}
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-mono-num text-xs font-extrabold text-[#0B1E3D]">
+                      return (
+                        <tr
+                          key={order.orderRef}
+                          className="transition-colors hover:bg-[#FAFCFF]"
+                        >
+                          {/* Order ID & Time */}
+                          <td className="whitespace-nowrap px-4 py-3.5 align-middle">
+                            <p className="font-mono-num font-extrabold text-[#0B1E3D]">
                               #{order.orderRef}
-                            </span>
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-[#94A3B8]">
+                              {formatTime(order.createdAt)}
+                            </p>
+                          </td>
+
+                          {/* Buyer + WA + Account Type */}
+                          <td className="max-w-[220px] px-4 py-3.5 align-middle">
+                            <p className="truncate font-bold text-[#0B1E3D]">
+                              {order.customerName}
+                            </p>
+                            <div className="mt-0.5 flex items-center gap-2 text-[11px] text-[#64748B]">
+                              <a
+                                href={formatWaLink(order.customerWhatsapp, order.orderRef)}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="inline-flex items-center gap-1 font-mono-num font-semibold text-[#0369A1] hover:underline"
+                              >
+                                <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                                {order.customerWhatsapp}
+                              </a>
+                            </div>
+                            <p className="mt-0.5 truncate text-[10px] text-[#64748B]">
+                              {order.accountMode === 'OWN_EMAIL'
+                                ? order.customerEmail || 'Email Sendiri'
+                                : 'Dibuatkan Akun Baru'}
+                            </p>
+                          </td>
+
+                          {/* Package Summary */}
+                          <td className="max-w-[220px] px-4 py-3.5 align-middle">
+                            <p className="truncate font-semibold text-[#0B1E3D]">
+                              {order.items
+                                .map((it) => `${it.name} x${it.quantity}`)
+                                .join(', ')}
+                            </p>
+                            <p className="mt-0.5 truncate text-[11px] text-[#64748B]">
+                              {order.items[0]?.durationLabel}
+                              {order.proof?.referenceNote
+                                ? ` · Ref: ${order.proof.referenceNote}`
+                                : ''}
+                            </p>
+                          </td>
+
+                          {/* Total & Payment Method */}
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right align-middle">
+                            <p className="font-mono-num font-extrabold text-[#0F3D91]">
+                              {formatRupiah(order.totalAmount)}
+                            </p>
+                            <p className="mt-0.5 text-[10px] font-bold uppercase text-[#64748B]">
+                              {order.paymentMethod === 'CRYPTO'
+                                ? order.cryptoNetwork || 'Crypto'
+                                : order.paymentMethod === 'BALANCE'
+                                  ? 'Saldo'
+                                  : 'QRIS'}
+                            </p>
+                          </td>
+
+                          {/* Status Pill */}
+                          <td className="whitespace-nowrap px-4 py-3.5 align-middle">
                             <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                              className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-extrabold ${
                                 isPending
                                   ? 'bg-amber-100 text-amber-800'
                                   : isApproved
@@ -481,126 +557,142 @@ export default function AdminDashboardPage() {
                                   ? 'Terkonfirmasi'
                                   : 'Masuk Saldo'}
                             </span>
-                            <span className="rounded-md bg-[#F1F5F9] px-1.5 py-0.5 text-[10px] font-bold text-[#475569]">
-                              {order.paymentMethod === 'CRYPTO'
-                                ? order.cryptoNetwork || 'Crypto'
-                                : order.paymentMethod === 'BALANCE'
-                                  ? 'Saldo'
-                                  : 'QRIS'}
-                            </span>
-                            <span className="text-[11px] text-[#94A3B8]">
-                              {formatTime(order.createdAt)}
-                            </span>
-                          </div>
+                          </td>
 
-                          {/* Row 2: Items Summary */}
-                          <p className="truncate text-xs font-bold text-[#0B1E3D]">
-                            {order.items
-                              .map((it) => `${it.name} (${it.durationLabel}) x${it.quantity}`)
-                              .join(', ')}
-                          </p>
+                          {/* Actions */}
+                          <td className="whitespace-nowrap px-4 py-3.5 text-right align-middle">
+                            <div className="inline-flex items-center justify-end gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setInspectedOrder(order)
+                                  setModalNote(order.adminNote || '')
+                                }}
+                                className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#DCE8F8] bg-white px-2.5 text-[11px] font-bold text-[#0F3D91] hover:bg-[#EFF6FF]"
+                              >
+                                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                                Detail
+                              </button>
 
-                          {/* Row 3: Buyer + WA + Account Option */}
-                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[#52637A]">
-                            <span className="font-semibold text-[#0B1E3D]">
-                              {order.customerName}
-                            </span>
-                            <a
-                              href={formatWaLink(order.customerWhatsapp, order.orderRef)}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 font-mono-num font-semibold text-[#0369A1] hover:underline"
-                            >
-                              <MessageCircle className="h-3 w-3" aria-hidden="true" />
-                              {order.customerWhatsapp}
-                            </a>
-                            <span>
-                              {order.accountMode === 'OWN_EMAIL'
-                                ? `Email: ${order.customerEmail || '-'}`
-                                : 'Akun Baru'}
-                            </span>
-                            {order.proof?.referenceNote && (
-                              <span className="text-[#475569]">
-                                Ref: <strong className="text-[#0B1E3D]">{order.proof.referenceNote}</strong>
-                              </span>
-                            )}
-                          </div>
+                              {isPending && (
+                                <>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleOrderDecision(order.orderRef, 'APPROVE')}
+                                    aria-label={`Konfirmasi #${order.orderRef}`}
+                                    title="Konfirmasi Pembayaran"
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#0F3D91] text-white hover:bg-[#092966] disabled:opacity-50"
+                                  >
+                                    {busy ? (
+                                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                                    ) : (
+                                      <Check className="h-4 w-4" aria-hidden="true" />
+                                    )}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={busy}
+                                    onClick={() => void handleOrderDecision(order.orderRef, 'REJECT')}
+                                    aria-label={`Tolak #${order.orderRef}`}
+                                    title="Tolak (Masuk Saldo)"
+                                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                                  >
+                                    <X className="h-4 w-4" aria-hidden="true" />
+                                  </button>
+                                </>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Compact Stacked List */}
+              <div className="divide-y divide-[#EEF2F6] md:hidden">
+                {visibleOrders.map((order) => {
+                  const isPending = order.status === 'PENDING_ADMIN'
+                  const isApproved = order.status === 'APPROVED'
+                  const busy = actionBusyRef === order.orderRef
+
+                  return (
+                    <div key={order.orderRef} className="space-y-2.5 p-3.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-mono-num text-xs font-extrabold text-[#0B1E3D]">
+                            #{order.orderRef}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                              isPending
+                                ? 'bg-amber-100 text-amber-800'
+                                : isApproved
+                                  ? 'bg-[#E0F2FE] text-[#0369A1]'
+                                  : 'bg-rose-100 text-rose-800'
+                            }`}
+                          >
+                            {isPending
+                              ? 'Menunggu'
+                              : isApproved
+                                ? 'Terkonfirmasi'
+                                : 'Masuk Saldo'}
+                          </span>
                         </div>
+                        <span className="font-mono-num text-sm font-extrabold text-[#0F3D91]">
+                          {formatRupiah(order.totalAmount)}
+                        </span>
                       </div>
 
-                      {/* Right: Amount + Proof Button / Compact Status */}
-                      <div className="flex shrink-0 items-center justify-between gap-3 sm:flex-col sm:items-end sm:gap-1.5">
-                        <p className="font-mono-num text-sm font-extrabold text-[#0F3D91] sm:text-base">
-                          {formatRupiah(order.totalAmount)}
+                      <div className="text-xs">
+                        <p className="font-bold text-[#0B1E3D]">
+                          {order.items.map((it) => `${it.name} x${it.quantity}`).join(', ')}
                         </p>
-                        {order.proof?.previewDataUrl && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setZoomedProof({
-                                url: order.proof!.previewDataUrl!,
-                                label: `Bukti #${order.orderRef} (${order.proof!.fileName})`,
-                              })
-                            }
-                            className="inline-flex items-center gap-1 text-[11px] font-bold text-[#0369A1] hover:underline"
-                          >
-                            <ImageIcon className="h-3.5 w-3.5" aria-hidden="true" />
-                            Lihat Bukti
-                          </button>
+                        <p className="mt-0.5 text-[11px] text-[#64748B]">
+                          {order.customerName} · {order.customerWhatsapp} ·{' '}
+                          {order.accountMode === 'OWN_EMAIL' ? 'Email Sendiri' : 'Akun Baru'}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setInspectedOrder(order)
+                            setModalNote(order.adminNote || '')
+                          }}
+                          className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-[#DCE8F8] bg-[#F8FAFC] text-xs font-bold text-[#0F3D91]"
+                        >
+                          <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                          Detail & Bukti
+                        </button>
+                        {isPending && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleOrderDecision(order.orderRef, 'APPROVE')}
+                              className="inline-flex h-9 flex-1 items-center justify-center rounded-lg bg-[#0F3D91] text-xs font-extrabold text-white disabled:opacity-50"
+                            >
+                              Konfirmasi
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busy}
+                              onClick={() => void handleOrderDecision(order.orderRef, 'REJECT')}
+                              className="inline-flex h-9 items-center justify-center rounded-lg border border-amber-300 bg-amber-50 px-3 text-xs font-bold text-amber-900 disabled:opacity-50"
+                            >
+                              Tolak
+                            </button>
+                          </>
                         )}
                       </div>
                     </div>
-
-                    {/* Compact Action Bar ONLY for Pending Orders */}
-                    {isPending && (
-                      <div className="mt-3 flex flex-col gap-2 border-t border-[#F1F5F9] pt-3 sm:flex-row sm:items-center">
-                        <input
-                          type="text"
-                          value={notesByRef[order.orderRef] || ''}
-                          onChange={(e) =>
-                            setNotesByRef((prev) => ({
-                              ...prev,
-                              [order.orderRef]: e.target.value,
-                            }))
-                          }
-                          placeholder="Catatan / alasan tolak (opsional)"
-                          className="h-9 flex-1 rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3 text-xs text-[#0B1E3D]"
-                        />
-                        <div className="flex shrink-0 items-center gap-2">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void handleOrderDecision(order.orderRef, 'APPROVE')}
-                            className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0F3D91] px-4 text-xs font-extrabold text-white hover:bg-[#092966] disabled:opacity-60 sm:flex-none"
-                          >
-                            {busy ? (
-                              <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                            ) : (
-                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                            )}
-                            Konfirmasi
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => void handleOrderDecision(order.orderRef, 'REJECT')}
-                            className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3.5 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-60 sm:flex-none"
-                          >
-                            Tolak
-                          </button>
-                        </div>
-                      </div>
-                    )}
-
-                    {/* Compact Admin Note Line for Completed Orders */}
-                    {!isPending && order.adminNote && (
-                      <p className="mt-2 truncate text-[11px] text-[#64748B]">
-                        Catatan: <span className="text-[#334155]">{order.adminNote}</span>
-                      </p>
-                    )}
-                  </div>
-                )
-              })}
+                  )
+                })}
+              </div>
             </div>
           )
         ) : (
@@ -612,7 +704,7 @@ export default function AdminDashboardPage() {
               return (
                 <div
                   key={prod.id}
-                  className="flex items-center justify-between gap-2.5 rounded-xl border border-[#E6EAF0] bg-white px-3 py-2.5"
+                  className="flex items-center justify-between gap-2.5 rounded-xl border border-[#E6EAF0] bg-white px-3.5 py-2.5"
                 >
                   <div className="flex min-w-0 items-center gap-2.5">
                     <span className="h-9 w-9 shrink-0 overflow-hidden rounded-lg">
@@ -658,35 +750,152 @@ export default function AdminDashboardPage() {
         )}
       </main>
 
-      {/* Proof Zoom Modal */}
-      {zoomedProof && (
+      {/* Clean Order Detail & Proof Verification Modal */}
+      {inspectedOrder && (
         <div
           role="dialog"
           aria-modal="true"
-          aria-label="Preview Bukti Pembayaran"
-          onClick={() => setZoomedProof(null)}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#081A38]/80 p-4 backdrop-blur-xs"
+          aria-labelledby="order-detail-title"
+          onClick={() => setInspectedOrder(null)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#081A38]/70 p-0 backdrop-blur-xs sm:items-center sm:p-4"
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[90dvh] max-w-xl overflow-hidden rounded-2xl bg-white p-3.5 shadow-2xl"
+            className="relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-lg sm:rounded-2xl sm:p-6"
           >
-            <div className="mb-2.5 flex items-center justify-between gap-3">
-              <p className="truncate text-xs font-extrabold text-[#0B1E3D]">{zoomedProof.label}</p>
+            <div className="flex items-start justify-between gap-3 border-b border-[#EEF2F6] pb-3.5">
+              <div>
+                <p className="font-mono-num text-xs font-bold text-[#64748B]">
+                  Order #{inspectedOrder.orderRef} · {formatTime(inspectedOrder.createdAt)}
+                </p>
+                <h2 id="order-detail-title" className="mt-0.5 text-base font-extrabold text-[#0B1E3D]">
+                  Detail & Bukti Pembayaran
+                </h2>
+              </div>
               <button
                 type="button"
-                onClick={() => setZoomedProof(null)}
-                aria-label="Tutup preview bukti"
-                className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F1F5F9] text-[#0B1E3D]"
+                onClick={() => setInspectedOrder(null)}
+                aria-label="Tutup detail pesanan"
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F1F5F9] text-[#0B1E3D]"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
             </div>
-            <img
-              src={zoomedProof.url}
-              alt={zoomedProof.label}
-              className="max-h-[76dvh] w-auto rounded-xl object-contain"
-            />
+
+            <div className="mt-4 space-y-4">
+              {/* Compact Key-Value Summary */}
+              <div className="grid grid-cols-2 gap-3 rounded-xl bg-[#F8FAFC] p-3.5 text-xs">
+                <div>
+                  <p className="text-[10px] font-semibold uppercase text-[#64748B]">Pembeli</p>
+                  <p className="mt-0.5 font-bold text-[#0B1E3D]">{inspectedOrder.customerName}</p>
+                  <a
+                    href={formatWaLink(inspectedOrder.customerWhatsapp, inspectedOrder.orderRef)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="mt-0.5 inline-flex items-center gap-1 font-mono-num text-[11px] font-bold text-[#0369A1] hover:underline"
+                  >
+                    <MessageCircle className="h-3 w-3" aria-hidden="true" />
+                    {inspectedOrder.customerWhatsapp}
+                  </a>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase text-[#64748B]">Opsi Akun</p>
+                  <p className="mt-0.5 font-bold text-[#0B1E3D]">
+                    {inspectedOrder.accountMode === 'OWN_EMAIL'
+                      ? 'Pakai Email Sendiri'
+                      : 'Dibuatkan Akun Baru'}
+                  </p>
+                  <p className="mt-0.5 truncate text-[11px] text-[#52637A]">
+                    {inspectedOrder.accountMode === 'OWN_EMAIL'
+                      ? inspectedOrder.customerEmail
+                      : inspectedOrder.preferredNote || 'Kirim akun baru ke WA'}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase text-[#64748B]">Paket</p>
+                  <p className="mt-0.5 font-semibold text-[#0B1E3D]">
+                    {inspectedOrder.items
+                      .map((it) => `${it.name} (${it.durationLabel}) x${it.quantity}`)
+                      .join(', ')}
+                  </p>
+                </div>
+                <div>
+                  <p className="text-[10px] font-semibold uppercase text-[#64748B]">Total Bayar</p>
+                  <p className="font-mono-num mt-0.5 text-sm font-extrabold text-[#0F3D91]">
+                    {formatRupiah(inspectedOrder.totalAmount)}
+                  </p>
+                </div>
+              </div>
+
+              {/* Proof Image */}
+              {inspectedOrder.proof?.previewDataUrl ? (
+                <div className="overflow-hidden rounded-xl border border-[#E6EAF0] bg-[#F8FAFC]">
+                  <div className="flex justify-center bg-white p-3">
+                    <img
+                      src={inspectedOrder.proof.previewDataUrl}
+                      alt={`Bukti pembayaran #${inspectedOrder.orderRef}`}
+                      className="max-h-72 w-auto rounded-lg object-contain"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-[#E6EAF0] px-3 py-2 text-[11px] text-[#52637A]">
+                    <span className="truncate">{inspectedOrder.proof.fileName}</span>
+                    {inspectedOrder.proof.referenceNote && (
+                      <span className="shrink-0 font-bold text-[#0B1E3D]">
+                        Ref: {inspectedOrder.proof.referenceNote}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <p className="rounded-xl bg-[#F8FAFC] p-3 text-xs text-[#52637A]">
+                  Transaksi ini menggunakan Saldo CoreBit (tanpa bukti transfer eksternal).
+                </p>
+              )}
+
+              {/* Action Controls inside Detail Modal */}
+              {inspectedOrder.status === 'PENDING_ADMIN' ? (
+                <div className="space-y-2.5 pt-1">
+                  <input
+                    type="text"
+                    value={modalNote}
+                    onChange={(e) => setModalNote(e.target.value)}
+                    placeholder="Catatan untuk pembeli atau alasan tolak (opsional)"
+                    className="h-10 w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3 text-xs text-[#0B1E3D]"
+                  />
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={actionBusyRef === inspectedOrder.orderRef}
+                      onClick={() =>
+                        void handleOrderDecision(inspectedOrder.orderRef, 'APPROVE', modalNote)
+                      }
+                      className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0F3D91] text-xs font-extrabold text-white hover:bg-[#092966] disabled:opacity-50"
+                    >
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                      Konfirmasi Pembayaran
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionBusyRef === inspectedOrder.orderRef}
+                      onClick={() =>
+                        void handleOrderDecision(inspectedOrder.orderRef, 'REJECT', modalNote)
+                      }
+                      className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                      Tolak (Masuk Saldo)
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                inspectedOrder.adminNote && (
+                  <p className="rounded-xl bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569]">
+                    Catatan Admin:{' '}
+                    <span className="font-semibold text-[#0B1E3D]">{inspectedOrder.adminNote}</span>
+                  </p>
+                )
+              )}
+            </div>
           </div>
         </div>
       )}
