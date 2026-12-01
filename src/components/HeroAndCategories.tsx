@@ -87,8 +87,8 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
               Langganan AI & Aplikasi Pro, Langsung Aktif
             </h1>
             <p className="mt-3.5 max-w-md text-xs leading-relaxed text-sky-100/90 sm:mt-4 sm:text-sm">
-              Dapatkan Claude Pro, ChatGPT Plus, Gemini Pro, Canva, hingga Netflix 4K. Pakai email
-              sendiri atau dibuatkan akun baru, bayar praktis via QRIS atau Crypto.
+              Dapatkan Claude Pro, ChatGPT Plus, Gemini Pro, Canva, hingga Netflix 4K dalam satu
+              tempat. Bisa pakai email sendiri atau dibuatkan akun baru siap pakai.
             </p>
 
             <div className="mt-6 sm:mt-7">

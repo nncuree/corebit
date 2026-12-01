@@ -167,7 +167,7 @@ export const SUBSCRIPTIONS: SubscriptionProduct[] = [
     highlights: [
       'Fast requests & Tab completion penuh',
       'Akun Private khusus 1 pengguna',
-      'Panduan login langsung setelah pembayaran',
+      'Panduan login langsung setelah pesanan diproses',
     ],
     featured: true,
     justForYou: true,
@@ -478,9 +478,9 @@ export const PROMO_HIGHLIGHTS = [
   },
   {
     id: 'promo-4',
-    kicker: 'Kode Promo',
-    headline: 'COREBIT10',
-    description: 'Potongan ekstra 10% langsung saat checkout QRIS.',
+    kicker: 'Terlaris',
+    headline: 'ChatGPT+',
+    description: 'Akses GPT-4o & Deep Research akun private 1 bulan.',
     topBg: '#F0E8FB',
     waveBg: '#5B21B6',
     accentText: '#5B21B6',

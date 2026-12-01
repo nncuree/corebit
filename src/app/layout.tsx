@@ -20,7 +20,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: 'CoreBit | Toko Langganan AI, Desain & Streaming Instan',
   description:
-    'Beli langganan Claude Pro, ChatGPT Plus, Gemini Pro, Cursor Pro, Canva Pro, hingga Netflix dengan pilihan pakai email sendiri atau dibuatkan akun baru, serta pembayaran QRIS atau Crypto (USDT/USDC).',
+    'Beli langganan Claude Pro, ChatGPT Plus, Gemini Pro, Cursor Pro, Canva Pro, hingga Netflix dengan pilihan pakai email sendiri atau dibuatkan akun baru.',
 }
 
 export const viewport: Viewport = {

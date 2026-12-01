@@ -270,7 +270,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
       setDiscountRate(0.1)
       return { ok: true, message: `Kode ${clean} aktif: potongan 10% diterapkan.` }
     }
-    return { ok: false, message: 'Kode tidak ditemukan. Coba gunakan COREBIT10.' }
+    return { ok: false, message: 'Kode promo tidak ditemukan atau tidak berlaku.' }
   }, [])
 
   const totals = useMemo(() => {

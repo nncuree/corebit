@@ -167,15 +167,15 @@ export const CartDrawer: React.FC = () => {
                     )
                   })}
 
-                  {/* Promo Code Box */}
+                  {/* Subtle Optional Promo Code Box */}
                   <form onSubmit={handleApplyPromo} className="pt-2">
-                    <label htmlFor="cart-promo" className="mb-1.5 block text-xs font-bold text-[#0B1E3D]">
-                      Kode Promo (coba COREBIT10)
+                    <label htmlFor="cart-promo" className="mb-1.5 block text-[11px] font-semibold text-[#52637A]">
+                      Kode Promo (opsional)
                     </label>
                     <div className="flex gap-2">
                       <div className="relative flex-1">
                         <Tag
-                          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#435D80]"
+                          className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#64748B]"
                           aria-hidden="true"
                         />
                         <input
@@ -183,13 +183,13 @@ export const CartDrawer: React.FC = () => {
                           type="text"
                           value={promoInput}
                           onChange={(e) => setPromoInput(e.target.value)}
-                          placeholder="COREBIT10"
-                          className="min-h-[44px] w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] pl-9 pr-3 text-xs font-semibold uppercase text-[#0B1E3D]"
+                          placeholder="Masukkan kode promo"
+                          className="min-h-[42px] w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] pl-9 pr-3 text-xs font-semibold uppercase text-[#0B1E3D]"
                         />
                       </div>
                       <button
                         type="submit"
-                        className="min-h-[44px] rounded-xl bg-[#0F3D91] px-4 text-xs font-bold text-white hover:bg-[#092966]"
+                        className="min-h-[42px] rounded-xl border border-[#DCE8F8] bg-white px-4 text-xs font-bold text-[#0F3D91] hover:bg-[#EAF3FD]"
                       >
                         Pakai
                       </button>

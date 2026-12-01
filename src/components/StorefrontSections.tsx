@@ -8,7 +8,6 @@ import {
   Layers,
   Mail,
   PackageCheck,
-  QrCode,
   RotateCcw,
   ShoppingBag,
   SlidersHorizontal,
@@ -336,8 +335,8 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
                 Upgrade Semua Tools AI & Kreatifmu Tanpa Ribet Kartu Kredit!
               </h2>
               <p className="mt-3 max-w-xl text-xs leading-relaxed text-pink-100/90 sm:text-sm">
-                Cukup pilih paket, tentukan pakai email sendiri atau dibuatkan akun baru, bayar via
-                QRIS atau Crypto, lalu pesanan langsung diproses.
+                Cukup pilih layanan AI, desain, atau streaming favoritmu, tentukan pakai email
+                sendiri atau dibuatkan akun baru, lalu pesanan langsung diproses.
               </p>
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <a
@@ -377,18 +376,19 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
           <div className="relative flex items-center justify-between gap-4 overflow-hidden rounded-3xl bg-[#0D47A1] p-6 text-white sm:p-8">
             <div className="relative z-10 max-w-xs">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-sky-100">
-                <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-                QRIS & Crypto
+                <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />
+                Stok Real-Time
               </span>
               <h3 className="mt-3 text-xl font-extrabold leading-snug sm:text-2xl">
-                Bayar QRIS CoreBit Store atau USDT dalam Hitungan Detik
+                Pesan Satuan atau Bundle dari Satu Keranjang Praktis
               </h3>
               <p className="mt-1.5 text-xs text-sky-100/90">
-                Kirim bukti pembayaran lalu sistem langsung cek stok & kunci slot pesananmu.
+                Gabungkan layanan AI, desain, dan hiburan favoritmu, lalu sistem otomatis mengecek
+                ketersediaan slot pesananmu.
               </p>
             </div>
             <div className="hidden h-24 w-24 shrink-0 items-center justify-center rounded-3xl bg-white/15 text-[#7DD3FC] sm:flex">
-              <QrCode className="h-12 w-12" aria-hidden="true" />
+              <PackageCheck className="h-12 w-12" aria-hidden="true" />
             </div>
           </div>
 
@@ -402,8 +402,8 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
                 Pakai Email Sendiri atau Dibuatkan Akun Siap Pakai
               </h3>
               <p className="mt-1.5 text-xs text-amber-100/90">
-                Gunakan kode <span className="font-mono-num font-bold text-white">COREBIT10</span>{' '}
-                untuk potongan ekstra 10% saat checkout.
+                Bebas pilih aktivasi langsung ke email pribadimu atau terima akun baru siap login
+                lewat WhatsApp.
               </p>
             </div>
             <div className="hidden h-24 w-24 shrink-0 items-center justify-center rounded-3xl bg-white/15 text-amber-200 sm:flex">
