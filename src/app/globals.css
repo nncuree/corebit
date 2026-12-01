@@ -1,0 +1,83 @@
+@import "tailwindcss";
+
+:root {
+  --bg-canvas: #F7F8FA;
+  --bg-surface: #FFFFFF;
+  --bg-surface-soft: #F2F4F7;
+  --border-subtle: #E6EAF0;
+  --border-strong: #CBD5E1;
+  --brand-cobalt: #0F3D91;
+  --brand-cobalt-deep: #092966;
+  --brand-sky: #38BDF8;
+  --brand-sky-bright: #7DD3FC;
+  --brand-sky-wash: #DDF1FF;
+  --ink-primary: #0B1E3D;
+  --ink-secondary: #52637A;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.font-mono-num {
+  font-family: var(--font-mono), ui-monospace, monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+/* R-39: Accessible interaction affordances */
+a[href],
+button:not(:disabled),
+select:not(:disabled),
+summary,
+label[for],
+[role="button"]:not([aria-disabled="true"]),
+[role="tab"]:not([aria-disabled="true"]) {
+  cursor: pointer;
+}
+
+button:disabled,
+select:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+/* R-32: High-contrast keyboard focus rings */
+:focus-visible {
+  outline: 2px solid #0284C7;
+  outline-offset: 2px;
+}
+
+/* Curved bottom hero cut echoing Gromuse video silhouette */
+.hero-curve {
+  border-bottom-left-radius: 28px;
+  border-bottom-right-radius: 28px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
