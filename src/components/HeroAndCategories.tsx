@@ -4,10 +4,11 @@ import React from 'react'
 import { motion } from 'framer-motion'
 import { ArrowRight } from 'lucide-react'
 import {
-  formatRupiah,
   SUBSCRIPTIONS,
   type SubscriptionCategory,
 } from '@/data/subscriptions'
+import { formatPrice } from '@/lib/i18n'
+import { useStore } from '@/context/StoreContext'
 import { ServiceLogo } from './ServiceLogo'
 
 interface HeroAndCategoriesProps {
@@ -18,37 +19,37 @@ interface HeroAndCategoriesProps {
 
 const CATEGORY_TILES: Array<{
   id: SubscriptionCategory | 'BUNDLE'
-  title: string
-  subtitle: string
-  countLabel: string
+  title: { id: string; en: string }
+  subtitle: { id: string; en: string }
+  countLabel: { id: string; en: string }
   logoIds: string[]
 }> = [
   {
     id: 'AI Tools',
-    title: 'AI Tools',
-    subtitle: 'Claude, ChatGPT, Gemini',
-    countLabel: '5 Paket',
+    title: { id: 'AI Tools', en: 'AI Tools' },
+    subtitle: { id: 'Claude, ChatGPT, Gemini', en: 'Claude, ChatGPT, Gemini' },
+    countLabel: { id: '5 Paket', en: '5 Plans' },
     logoIds: ['claude-pro-1m', 'chatgpt-plus-1m', 'gemini-pro-1m'],
   },
   {
     id: 'Design & Creative',
-    title: 'Design & Creative',
-    subtitle: 'Canva, CapCut, Figma',
-    countLabel: '5 Paket',
+    title: { id: 'Design & Creative', en: 'Design & Creative' },
+    subtitle: { id: 'Canva, CapCut, Figma', en: 'Canva, CapCut, Figma' },
+    countLabel: { id: '5 Paket', en: '5 Plans' },
     logoIds: ['canva-pro-1m', 'capcut-pro-1m', 'figma-pro-1m'],
   },
   {
     id: 'Entertainment',
-    title: 'Entertainment',
-    subtitle: 'Netflix, Spotify, YouTube',
-    countLabel: '4 Paket',
+    title: { id: 'Entertainment', en: 'Entertainment' },
+    subtitle: { id: 'Netflix, Spotify, YouTube', en: 'Netflix, Spotify, YouTube' },
+    countLabel: { id: '4 Paket', en: '4 Plans' },
     logoIds: ['netflix-4k-1m', 'spotify-ind-1m', 'youtube-prem-1m'],
   },
   {
     id: 'BUNDLE',
-    title: 'Bundle Hemat',
-    subtitle: 'Gabungan paket irit',
-    countLabel: '3 Bundle',
+    title: { id: 'Bundle Hemat', en: 'Saver Bundles' },
+    subtitle: { id: 'Gabungan paket irit', en: 'Value combo packs' },
+    countLabel: { id: '3 Bundle', en: '3 Bundles' },
     logoIds: ['claude-pro-1m', 'canva-pro-1m', 'netflix-4k-1m'],
   },
 ]
@@ -58,6 +59,9 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
   onSelectCategory,
   onOpenAllCatalog,
 }) => {
+  const { locale } = useStore()
+  const isEn = locale === 'en'
+
   const claude = SUBSCRIPTIONS[0]
   const chatgpt = SUBSCRIPTIONS[1]
   const gemini = SUBSCRIPTIONS[2]
@@ -73,9 +77,8 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
 
   return (
     <section id="top" className="mx-auto max-w-7xl px-3.5 pt-4 sm:px-6 sm:pt-5 lg:px-8">
-      {/* Video-Faithful Deep Cobalt Hero with True Curved Arch Bottom */}
+      {/* Deep Cobalt Hero with Curved Arch Bottom */}
       <div className="relative overflow-hidden rounded-t-3xl bg-[#0F3D91] px-5 pb-12 pt-8 text-white sm:px-10 sm:pb-14 sm:pt-11 lg:px-12 lg:pb-16 lg:pt-12">
-        {/* Subtle ambient radial glow */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute -right-16 -top-20 h-80 w-80 rounded-full bg-[#38BDF8]/20 blur-3xl sm:h-96 sm:w-96"
@@ -84,11 +87,14 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
         <div className="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
           <div className="lg:col-span-6">
             <h1 className="text-[28px] font-extrabold leading-[1.12] tracking-[-0.03em] text-white sm:text-4xl lg:text-[46px]">
-              Langganan AI & Aplikasi Pro, Langsung Aktif
+              {isEn
+                ? 'AI & Pro App Subscriptions, Ready Fast'
+                : 'Langganan AI & Aplikasi Pro, Langsung Aktif'}
             </h1>
             <p className="mt-3.5 max-w-md text-xs leading-relaxed text-sky-100/90 sm:mt-4 sm:text-sm">
-              Dapatkan Claude Pro, ChatGPT Plus, Gemini Pro, Canva, hingga Netflix 4K dalam satu
-              tempat. Bisa pakai email sendiri atau dibuatkan akun baru siap pakai.
+              {isEn
+                ? 'Get Claude Pro, ChatGPT Plus, Gemini Pro, Canva, and Netflix 4K in one place. Activate on your own email or get a ready-to-use account.'
+                : 'Dapatkan Claude Pro, ChatGPT Plus, Gemini Pro, Canva, hingga Netflix 4K dalam satu tempat. Bisa pakai email sendiri atau dibuatkan akun baru siap pakai.'}
             </p>
 
             <div className="mt-6 sm:mt-7">
@@ -97,12 +103,12 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
                 onClick={onOpenAllCatalog}
                 className="min-h-[46px] rounded-full bg-[#7DD3FC] px-8 text-sm font-extrabold text-[#08214D] shadow-sm transition-transform hover:scale-[1.02] hover:bg-[#BAE6FD] sm:min-h-[48px]"
               >
-                Lihat Paket
+                {isEn ? 'Browse Plans' : 'Lihat Paket'}
               </button>
             </div>
           </div>
 
-          {/* Right: 3-Card Floating Brand Showcase rising cleanly inside Hero */}
+          {/* Right: 3-Card Floating Brand Showcase */}
           <div className="flex items-end justify-center pt-1 lg:col-span-6 lg:justify-end">
             <div className="grid w-full max-w-[430px] grid-cols-3 items-end gap-2.5 sm:gap-3.5">
               {/* Left: ChatGPT Plus */}
@@ -120,7 +126,7 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
                     {chatgpt.name}
                   </p>
                   <p className="font-mono-num mt-0.5 whitespace-nowrap text-[11px] font-extrabold text-[#0F3D91] sm:text-xs">
-                    {formatRupiah(chatgpt.price)}
+                    {formatPrice(chatgpt.price, locale)}
                   </p>
                 </div>
               </motion.div>
@@ -133,7 +139,7 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
                 className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border-2 border-[#7DD3FC] bg-white text-center text-[#0B1E3D] shadow-xl"
               >
                 <span className="absolute left-1/2 top-1.5 z-10 -translate-x-1/2 rounded-full bg-[#0F3D91] px-2.5 py-0.5 text-[9px] font-extrabold text-white shadow-xs sm:top-2 sm:text-[10px]">
-                  Favorit
+                  {isEn ? 'Popular' : 'Favorit'}
                 </span>
                 <div className="h-24 w-full overflow-hidden bg-[#FCE9DE] pt-4 sm:h-30 sm:pt-5">
                   <ServiceLogo productId={claude.id} fillStage />
@@ -143,7 +149,7 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
                     {claude.name}
                   </p>
                   <p className="font-mono-num mt-0.5 whitespace-nowrap text-xs font-extrabold text-[#0F3D91] sm:text-sm">
-                    {formatRupiah(claude.price)}
+                    {formatPrice(claude.price, locale)}
                   </p>
                 </div>
               </motion.div>
@@ -163,7 +169,7 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
                     {gemini.name}
                   </p>
                   <p className="font-mono-num mt-0.5 whitespace-nowrap text-[11px] font-extrabold text-[#0F3D91] sm:text-xs">
-                    {formatRupiah(gemini.price)}
+                    {formatPrice(gemini.price, locale)}
                   </p>
                 </div>
               </motion.div>
@@ -171,7 +177,7 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
           </div>
         </div>
 
-        {/* True Concave Bottom Curve matching video 00:01 */}
+        {/* Concave Bottom Curve */}
         <svg
           aria-hidden="true"
           viewBox="0 0 1440 54"
@@ -182,7 +188,7 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
         </svg>
       </div>
 
-      {/* Video-Faithful Category Strip: Clean Balanced White Cards + Compact Bright "Lihat Semua" Tile */}
+      {/* Category Strip */}
       <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3 lg:grid-cols-[1fr_1fr_1fr_1fr_126px]">
         {CATEGORY_TILES.map((tile) => {
           const selected = tile.id !== 'BUNDLE' && activeCategory === tile.id
@@ -197,14 +203,14 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
             >
               <div className="min-w-0">
                 <p className="truncate text-xs font-extrabold text-[#0B1E3D] sm:text-sm">
-                  {tile.title}
+                  {tile.title[locale]}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] text-[#64748B]">{tile.subtitle}</p>
+                <p className="mt-0.5 truncate text-[11px] text-[#64748B]">{tile.subtitle[locale]}</p>
               </div>
 
               <div className="mt-3 flex items-center justify-between gap-2">
                 <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-bold text-[#0F3D91] sm:text-[11px]">
-                  {tile.countLabel}
+                  {tile.countLabel[locale]}
                 </span>
                 <div className="flex shrink-0 -space-x-2">
                   {tile.logoIds.map((id) => (
@@ -221,7 +227,7 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
           )
         })}
 
-        {/* Compact Bright Accent "Lihat Semua" Tile */}
+        {/* Compact Bright Accent "View All" Tile */}
         <button
           type="button"
           onClick={() => {
@@ -233,7 +239,7 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#0F3D91] shadow-xs sm:h-10 sm:w-10">
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="text-xs font-extrabold">Lihat Semua</span>
+          <span className="text-xs font-extrabold">{isEn ? 'View All' : 'Lihat Semua'}</span>
         </button>
       </div>
     </section>

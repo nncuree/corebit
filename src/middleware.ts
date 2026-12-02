@@ -76,7 +76,30 @@ export function middleware(request: NextRequest) {
     }
   }
 
-  return NextResponse.next()
+  const res = NextResponse.next()
+
+  // Auto-detect visitor country from Vercel / Cloudflare geo headers
+  const country = (
+    request.headers.get('x-vercel-ip-country') ||
+    request.headers.get('cf-ipcountry') ||
+    ''
+  )
+    .trim()
+    .toUpperCase()
+
+  if (country && !pathname.startsWith('/api/')) {
+    const geoLocale = country === 'ID' ? 'id' : 'en'
+    if (request.cookies.get('corebit_geo_locale')?.value !== geoLocale) {
+      res.cookies.set('corebit_geo_locale', geoLocale, {
+        path: '/',
+        maxAge: 60 * 60 * 24 * 30,
+        sameSite: 'lax',
+        httpOnly: false,
+      })
+    }
+  }
+
+  return res
 }
 
 export const config = {

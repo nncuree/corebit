@@ -6,6 +6,7 @@ import {
   type SubscriptionCategory,
   type SubscriptionProduct,
 } from '@/data/subscriptions'
+import { useStore } from '@/context/StoreContext'
 import { Navbar } from '@/components/Navbar'
 import { HeroAndCategories } from '@/components/HeroAndCategories'
 import { StorefrontSections } from '@/components/StorefrontSections'
@@ -16,6 +17,9 @@ import { WalletModal } from '@/components/WalletModal'
 import { FlyToCartLayer } from '@/components/FlyToCartLayer'
 
 export default function HomePage() {
+  const { locale } = useStore()
+  const isEn = locale === 'en'
+
   const [searchQuery, setSearchQuery] = useState('')
   const [activeCategory, setActiveCategory] = useState<SubscriptionCategory | 'ALL'>('ALL')
   const [inspectedProduct, setInspectedProduct] = useState<SubscriptionProduct | null>(null)
@@ -74,15 +78,18 @@ export default function HomePage() {
                 </span>
               </a>
               <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-[#52637A]">
-                Toko langganan digital untuk AI Tools, Design & Creative, dan Entertainment dalam
-                satu tempat yang praktis.
+                {isEn
+                  ? 'Digital subscription storefront for AI Tools, Design & Creative, and Entertainment in one simple place.'
+                  : 'Toko langganan digital untuk AI Tools, Design & Creative, dan Entertainment dalam satu tempat yang praktis.'}
               </p>
             </div>
 
-            {/* 4 Evenly-Aligned Link Columns (4 items each for crisp horizontal baseline) */}
+            {/* 4 Evenly-Aligned Link Columns */}
             <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4 lg:col-span-8">
               <div>
-                <h3 className="text-sm font-extrabold text-[#0B1E3D]">Kategori</h3>
+                <h3 className="text-sm font-extrabold text-[#0B1E3D]">
+                  {isEn ? 'Categories' : 'Kategori'}
+                </h3>
                 <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
                   {(['AI Tools', 'Design & Creative', 'Entertainment'] as const).map((cat) => (
                     <li key={cat}>
@@ -100,14 +107,16 @@ export default function HomePage() {
                   ))}
                   <li>
                     <a href="#paket-bundle" className="transition-colors hover:text-[#0F3D91]">
-                      Paket Bundle
+                      {isEn ? 'Bundle Packs' : 'Paket Bundle'}
                     </a>
                   </li>
                 </ul>
               </div>
 
               <div>
-                <h3 className="text-sm font-extrabold text-[#0B1E3D]">Populer</h3>
+                <h3 className="text-sm font-extrabold text-[#0B1E3D]">
+                  {isEn ? 'Popular' : 'Populer'}
+                </h3>
                 <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
                   {[
                     ['claude-pro-1m', 'Claude Pro'],
@@ -132,47 +141,51 @@ export default function HomePage() {
               </div>
 
               <div>
-                <h3 className="text-sm font-extrabold text-[#0B1E3D]">Layanan</h3>
+                <h3 className="text-sm font-extrabold text-[#0B1E3D]">
+                  {isEn ? 'Services' : 'Layanan'}
+                </h3>
                 <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
                   <li>
                     <a href="#katalog-lengkap" className="transition-colors hover:text-[#0F3D91]">
-                      Pakai Email Sendiri
+                      {isEn ? 'Use Own Email' : 'Pakai Email Sendiri'}
                     </a>
                   </li>
                   <li>
                     <a href="#katalog-lengkap" className="transition-colors hover:text-[#0F3D91]">
-                      Dibuatkan Akun Baru
+                      {isEn ? 'Managed New Account' : 'Dibuatkan Akun Baru'}
                     </a>
                   </li>
                   <li>
                     <a href="#cara-aktif" className="transition-colors hover:text-[#0F3D91]">
-                      Cek Stok Otomatis
+                      {isEn ? 'Auto Stock Check' : 'Cek Stok Otomatis'}
                     </a>
                   </li>
                   <li>
                     <a href="#flash-deal" className="transition-colors hover:text-[#0F3D91]">
-                      Promo Claude Pro
+                      {isEn ? 'AI Plan Deals' : 'Promo Paket AI'}
                     </a>
                   </li>
                 </ul>
               </div>
 
               <div>
-                <h3 className="text-sm font-extrabold text-[#0B1E3D]">Info Toko</h3>
+                <h3 className="text-sm font-extrabold text-[#0B1E3D]">
+                  {isEn ? 'Store Info' : 'Info Toko'}
+                </h3>
                 <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
                   <li>
                     <a href="#top" className="transition-colors hover:text-[#0F3D91]">
-                      Beranda
+                      {isEn ? 'Home' : 'Beranda'}
                     </a>
                   </li>
                   <li>
                     <a href="#katalog-lengkap" className="transition-colors hover:text-[#0F3D91]">
-                      Katalog Lengkap
+                      {isEn ? 'Full Catalog' : 'Katalog Lengkap'}
                     </a>
                   </li>
                   <li>
                     <a href="#cara-aktif" className="transition-colors hover:text-[#0F3D91]">
-                      Keunggulan
+                      {isEn ? 'Why CoreBit' : 'Keunggulan'}
                     </a>
                   </li>
                 </ul>

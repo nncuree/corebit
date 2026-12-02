@@ -3,7 +3,8 @@
 import React, { useEffect, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Check, ShoppingBag, X } from 'lucide-react'
-import { formatRupiah, type SubscriptionProduct } from '@/data/subscriptions'
+import { type SubscriptionProduct } from '@/data/subscriptions'
+import { formatDurationLabel, formatPrice, getLocalizedProduct } from '@/lib/i18n'
 import { useStore } from '@/context/StoreContext'
 import { BrandPassArt } from './BrandPassArt'
 
@@ -13,7 +14,8 @@ interface ProductDetailModalProps {
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product, onClose }) => {
-  const { addToCart, setCheckoutOpen } = useStore()
+  const { locale, addToCart, setCheckoutOpen } = useStore()
+  const isEn = locale === 'en'
   const [durationIdx, setDurationIdx] = useState(0)
 
   useEffect(() => {
@@ -31,9 +33,15 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
 
   if (!product) return null
 
-  const options = product.durations ?? [
-    { label: product.durationLabel, months: 1, price: product.price, originalPrice: product.originalPrice },
-  ]
+  const localized = getLocalizedProduct(product, locale)
+  const baseOption = {
+    label: product.durationLabel,
+    months: 1,
+    price: product.price,
+    originalPrice: product.originalPrice,
+  }
+  const extraDurations = (product.durations ?? []).filter((d) => d.label !== baseOption.label)
+  const options = [baseOption, ...extraDurations]
   const current = options[durationIdx] ?? options[0]
 
   return (
@@ -56,7 +64,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
           <button
             type="button"
             onClick={onClose}
-            aria-label="Tutup detail paket"
+            aria-label={isEn ? 'Close plan details' : 'Tutup detail paket'}
             className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-[#F3F8FE] text-[#0B1E3D] hover:bg-[#E0F2FE]"
           >
             <X className="h-5 w-5" aria-hidden="true" />
@@ -80,13 +88,13 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                 <h2 id="product-modal-title" className="text-2xl font-extrabold text-[#0B1E3D]">
                   {product.name}
                 </h2>
-                <p className="mt-1 text-sm text-[#435D80]">{product.description}</p>
+                <p className="mt-1 text-sm text-[#435D80]">{localized.description}</p>
               </div>
 
               {options.length > 1 && (
                 <div>
                   <span className="mb-1.5 block text-xs font-bold text-[#0B1E3D]">
-                    Pilih Durasi
+                    {isEn ? 'Choose Duration' : 'Pilih Durasi'}
                   </span>
                   <div className="flex flex-wrap gap-2">
                     {options.map((opt, i) => (
@@ -100,7 +108,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                             : 'border-[#DCE8F8] bg-white text-[#435D80]'
                         }`}
                       >
-                        {opt.label}
+                        {formatDurationLabel(opt.label, locale)}
                       </button>
                     ))}
                   </div>
@@ -109,17 +117,17 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
 
               <div className="flex items-baseline gap-2.5">
                 <span className="font-mono-num text-2xl font-extrabold text-[#0F3D91]">
-                  {formatRupiah(current.price)}
+                  {formatPrice(current.price, locale)}
                 </span>
                 {current.originalPrice > current.price && (
                   <span className="font-mono-num text-sm text-[#6482A8] line-through">
-                    {formatRupiah(current.originalPrice)}
+                    {formatPrice(current.originalPrice, locale)}
                   </span>
                 )}
               </div>
 
               <ul className="space-y-1.5 text-xs text-[#1E3A5F]">
-                {product.highlights.map((h) => (
+                {localized.highlights.map((h) => (
                   <li key={h} className="flex items-start gap-2">
                     <Check className="mt-0.5 h-4 w-4 shrink-0 text-[#0284C7]" aria-hidden="true" />
                     <span>{h}</span>
@@ -140,7 +148,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                   className="flex min-h-[46px] flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full border-2 border-[#0F3D91] bg-white px-4 text-xs font-bold text-[#0F3D91] hover:bg-[#EAF3FD]"
                 >
                   <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                  Masuk Keranjang
+                  {isEn ? 'Add to Cart' : 'Masuk Keranjang'}
                 </button>
                 <button
                   type="button"
@@ -154,7 +162,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
                   }}
                   className="flex min-h-[46px] flex-1 items-center justify-center whitespace-nowrap rounded-full bg-[#7DD3FC] px-5 text-xs font-extrabold text-[#08214D] hover:bg-[#BAE6FD]"
                 >
-                  Checkout Sekarang
+                  {isEn ? 'Checkout Now' : 'Checkout Sekarang'}
                 </button>
               </div>
             </div>

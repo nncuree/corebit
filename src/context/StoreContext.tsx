@@ -11,6 +11,12 @@ import React, {
 } from 'react'
 import { SUBSCRIPTIONS, type SubscriptionProduct } from '@/data/subscriptions'
 import { INITIAL_STOCK } from '@/lib/stockStore'
+import {
+  detectFallbackLocale,
+  getGeoCookieLocale,
+  LOCALE_STORAGE_KEY,
+  type Locale,
+} from '@/lib/i18n'
 
 const WALLET_STORAGE_KEY = 'corebit_wallet_v1'
 
@@ -48,6 +54,8 @@ export interface FlyParticle {
 }
 
 interface StoreContextValue {
+  locale: Locale
+  setLocale: (next: Locale) => void
   cart: CartItem[]
   wishlist: string[]
   stockMap: Record<string, number>
@@ -71,6 +79,7 @@ interface StoreContextValue {
   setWalletModalOpen: (open: boolean) => void
   creditWallet: (entry: { orderRef: string; amount: number; reason: string }) => number
   debitWallet: (entry: { orderRef: string; amount: number; reason: string }) => boolean
+  resetWallet: () => void
   addToCart: (
     product: SubscriptionProduct,
     options?: {
@@ -93,6 +102,7 @@ interface StoreContextValue {
 const StoreContext = createContext<StoreContextValue | null>(null)
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const [locale, setLocaleState] = useState<Locale>('id')
   const [cart, setCart] = useState<CartItem[]>([])
   const [wishlist, setWishlist] = useState<string[]>([])
   const [stockMap, setStockMap] = useState<Record<string, number>>(INITIAL_STOCK)
@@ -108,6 +118,37 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [cartBumpKey, setCartBumpKey] = useState(0)
   const [flyParticles, setFlyParticles] = useState<FlyParticle[]>([])
   const cartButtonRef = useRef<HTMLButtonElement | null>(null)
+
+  // Resolve initial language: explicit user choice -> country geo cookie -> browser/timezone
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY)
+      if (saved === 'id' || saved === 'en') {
+        setLocaleState(saved)
+        document.documentElement.lang = saved
+        return
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    const fromGeo = getGeoCookieLocale()
+    const resolved = fromGeo ?? detectFallbackLocale()
+    setLocaleState(resolved)
+    document.documentElement.lang = resolved
+  }, [])
+
+  const setLocale = useCallback((next: Locale) => {
+    setLocaleState(next)
+    if (typeof document !== 'undefined') {
+      document.documentElement.lang = next
+    }
+    try {
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, next)
+    } catch {
+      // Ignore storage errors
+    }
+  }, [])
 
   // Hydrate persistent wallet balance from localStorage
   useEffect(() => {
@@ -208,6 +249,16 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     },
     [walletBalance],
   )
+
+  const resetWallet = useCallback(() => {
+    setWalletBalance(0)
+    setWalletHistory([])
+    try {
+      window.localStorage.removeItem(WALLET_STORAGE_KEY)
+    } catch {
+      // Ignore storage errors
+    }
+  }, [])
 
   const triggerFly = useCallback(
     (
@@ -364,20 +415,41 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     )
   }, [])
 
-  const applyPromoCode = useCallback((rawCode: string) => {
-    const clean = rawCode.trim().toUpperCase()
-    if (!clean) {
-      setPromoCode('')
-      setDiscountRate(0)
-      return { ok: false, message: 'Masukkan kode promo terlebih dahulu.' }
-    }
-    if (clean === 'COREBIT10' || clean === 'HEMAT10' || clean === 'SUBWAVE10') {
-      setPromoCode(clean)
-      setDiscountRate(0.1)
-      return { ok: true, message: `Kode ${clean} aktif: potongan 10% diterapkan.` }
-    }
-    return { ok: false, message: 'Kode promo tidak ditemukan atau tidak berlaku.' }
-  }, [])
+  const applyPromoCode = useCallback(
+    (rawCode: string) => {
+      const clean = rawCode.trim().toUpperCase()
+      if (!clean) {
+        setPromoCode('')
+        setDiscountRate(0)
+        return {
+          ok: false,
+          message:
+            locale === 'en'
+              ? 'Please enter a promo code first.'
+              : 'Masukkan kode promo terlebih dahulu.',
+        }
+      }
+      if (clean === 'COREBIT10' || clean === 'HEMAT10' || clean === 'SUBWAVE10') {
+        setPromoCode(clean)
+        setDiscountRate(0.1)
+        return {
+          ok: true,
+          message:
+            locale === 'en'
+              ? `Code ${clean} applied: 10% discount active.`
+              : `Kode ${clean} aktif: potongan 10% diterapkan.`,
+        }
+      }
+      return {
+        ok: false,
+        message:
+          locale === 'en'
+            ? 'Promo code not found or expired.'
+            : 'Kode promo tidak ditemukan atau tidak berlaku.',
+      }
+    },
+    [locale],
+  )
 
   const totals = useMemo(() => {
     const totalItems = cart.reduce((sum, item) => sum + item.quantity, 0)
@@ -388,6 +460,8 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   }, [cart, discountRate])
 
   const value: StoreContextValue = {
+    locale,
+    setLocale,
     cart,
     wishlist,
     stockMap,
@@ -408,6 +482,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setWalletModalOpen,
     creditWallet,
     debitWallet,
+    resetWallet,
     addToCart,
     addBundleToCart,
     decrementItem,

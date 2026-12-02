@@ -2,12 +2,14 @@ import { mkdir, writeFile } from 'node:fs/promises'
 import os from 'node:os'
 import path from 'node:path'
 import { NextResponse } from 'next/server'
-import { createOrderRecord, rejectOrderByAdmin } from '@/lib/orderStore'
+import { createOrderRecord } from '@/lib/orderStore'
 import {
   getStockSnapshot,
+  MERCHANT_QRIS_NAME,
   verifyAndReserveStock,
   type PaymentProofMeta,
   type StockCheckRequestItem,
+  type StockVerificationResponse,
 } from '@/lib/stockStore'
 
 export const runtime = 'nodejs'
@@ -160,50 +162,110 @@ export async function POST(request: Request) {
       })
     }
 
-    // Save QRIS / Crypto order as PENDING_ADMIN so Admin can inspect proof & confirm/reject in /admin
-    const order = createOrderRecord({
+    // Allow explicit test keyword "GAGAL" / "FAILED" to test failed payment -> Saldo CoreBit
+    if (/\b(gagal|failed|reject|batal)\b/i.test(referenceNote)) {
+      const failureReason =
+        'Pembayaran gagal diverifikasi otomatis. Dana tersimpan ke Saldo CoreBit kamu.'
+      const failedStock: StockVerificationResponse = {
+        orderRef: safeOrderRef,
+        merchantName: MERCHANT_QRIS_NAME,
+        checkedAt: new Date().toISOString(),
+        overallStatus: 'OUT_OF_STOCK',
+        sellerVerification: 'FAILED',
+        failureReason,
+        refundedToBalance: true,
+        items: sanitizedItems.map((item) => ({
+          productId: item.productId,
+          name: item.name,
+          durationLabel: item.durationLabel,
+          requestedQty: item.quantity,
+          reservedQty: 0,
+          remainingStock: getStockSnapshot()[item.productId] ?? 0,
+          stockStatus: 'RESTOCK_QUEUE',
+          slotCodes: [],
+          note: failureReason,
+        })),
+        updatedStock: getStockSnapshot(),
+        ...(proofMeta
+          ? {
+              proof: {
+                id: proofMeta.id,
+                fileName: proofMeta.fileName,
+                sizeBytes: proofMeta.sizeBytes,
+                referenceNote: proofMeta.referenceNote,
+              },
+            }
+          : {}),
+      }
+
+      createOrderRecord({
+        orderRef: safeOrderRef,
+        status: 'REJECTED_TO_BALANCE',
+        customerName,
+        customerEmail: customerEmail || undefined,
+        customerWhatsapp,
+        accountMode,
+        preferredNote: preferredNote || undefined,
+        paymentMethod,
+        cryptoNetwork: paymentMethod === 'CRYPTO' ? cryptoNetwork || 'BEP20' : undefined,
+        totalAmount,
+        items: sanitizedItems,
+        proof: proofMeta,
+        stockResult: failedStock,
+        failureReason,
+      })
+
+      return NextResponse.json({
+        orderRef: safeOrderRef,
+        status: 'REJECTED_TO_BALANCE',
+        stockResult: failedStock,
+        failureReason,
+      })
+    }
+
+    // Auto-verify payment and immediately check & reserve live stock
+    const verification = verifyAndReserveStock(safeOrderRef, sanitizedItems)
+    if (proofMeta) {
+      verification.proof = {
+        id: proofMeta.id,
+        fileName: proofMeta.fileName,
+        sizeBytes: proofMeta.sizeBytes,
+        ...(proofMeta.referenceNote ? { referenceNote: proofMeta.referenceNote } : {}),
+      }
+    }
+
+    const isOutOfStock = verification.overallStatus === 'OUT_OF_STOCK'
+    const finalStatus = isOutOfStock ? 'REJECTED_TO_BALANCE' : 'APPROVED'
+    const failureReason = isOutOfStock
+      ? 'Stok paket yang dipilih sedang habis. Dana otomatis masuk ke Saldo CoreBit dan bisa langsung dipakai untuk produk lain.'
+      : undefined
+
+    if (failureReason) {
+      verification.failureReason = failureReason
+    }
+
+    createOrderRecord({
       orderRef: safeOrderRef,
-      status: 'PENDING_ADMIN',
+      status: finalStatus,
       customerName,
       customerEmail: customerEmail || undefined,
       customerWhatsapp,
       accountMode,
       preferredNote: preferredNote || undefined,
       paymentMethod,
-      cryptoNetwork: paymentMethod === 'CRYPTO' ? cryptoNetwork || 'TRC20' : undefined,
+      cryptoNetwork: paymentMethod === 'CRYPTO' ? cryptoNetwork || 'BEP20' : undefined,
       totalAmount,
       items: sanitizedItems,
       proof: proofMeta,
+      stockResult: verification,
+      failureReason,
     })
 
-    // Allow explicit test keyword "GAGAL" / "FAILED" to auto-reject into Saldo for quick testing
-    if (/\b(gagal|failed|reject|batal)\b/i.test(referenceNote)) {
-      const rejected = rejectOrderByAdmin(
-        safeOrderRef,
-        'Verifikasi pembayaran gagal diproses. Dana otomatis tersimpan ke Saldo CoreBit kamu.',
-      )
-      if (rejected.ok) {
-        return NextResponse.json({
-          orderRef: safeOrderRef,
-          status: rejected.order.status,
-          stockResult: rejected.order.stockResult,
-          failureReason: rejected.order.failureReason,
-        })
-      }
-    }
-
     return NextResponse.json({
-      orderRef: order.orderRef,
-      status: order.status,
-      updatedStock: getStockSnapshot(),
-      proof: proofMeta
-        ? {
-            id: proofMeta.id,
-            fileName: proofMeta.fileName,
-            sizeBytes: proofMeta.sizeBytes,
-            referenceNote: proofMeta.referenceNote,
-          }
-        : undefined,
+      orderRef: safeOrderRef,
+      status: finalStatus,
+      stockResult: verification,
+      ...(failureReason ? { failureReason } : {}),
     })
   } catch {
     return NextResponse.json(
