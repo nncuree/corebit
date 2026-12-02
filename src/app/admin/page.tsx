@@ -1,7 +1,6 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
-import Link from 'next/link'
 import {
   Check,
   Clock,
@@ -55,7 +54,20 @@ function formatTime(iso: string): string {
   }
 }
 
+function resolveStorefrontUrl(): string {
+  const configured = process.env.NEXT_PUBLIC_STORE_URL?.trim()
+  if (configured) return configured
+  if (typeof window === 'undefined') return '/'
+  const { protocol, host } = window.location
+  const adminPrefix = `${(process.env.NEXT_PUBLIC_ADMIN_SUBDOMAIN || 'admin').trim().toLowerCase()}.`
+  if (host.toLowerCase().startsWith(adminPrefix)) {
+    return `${protocol}//${host.slice(adminPrefix.length)}/`
+  }
+  return '/'
+}
+
 export default function AdminDashboardPage() {
+  const [storefrontUrl, setStorefrontUrl] = useState('/')
   const [authChecked, setAuthChecked] = useState(false)
   const [authenticated, setAuthenticated] = useState(false)
   const [pinInput, setPinInput] = useState('')
@@ -89,6 +101,10 @@ export default function AdminDashboardPage() {
     } finally {
       if (!silent) setLoadingOrders(false)
     }
+  }, [])
+
+  useEffect(() => {
+    setStorefrontUrl(resolveStorefrontUrl())
   }, [])
 
   useEffect(() => {
@@ -291,9 +307,9 @@ export default function AdminDashboardPage() {
             </button>
 
             <div className="text-center">
-              <Link href="/" className="text-[11px] font-semibold text-[#64748B] hover:text-[#0F3D91]">
+              <a href={storefrontUrl} className="text-[11px] font-semibold text-[#64748B] hover:text-[#0F3D91]">
                 Kembali ke Toko
-              </Link>
+              </a>
             </div>
           </form>
         </div>
@@ -330,13 +346,13 @@ export default function AdminDashboardPage() {
               />
               <span className="hidden sm:inline">Refresh</span>
             </button>
-            <Link
-              href="/"
+            <a
+              href={storefrontUrl}
               className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-semibold text-white hover:bg-white/20"
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden sm:inline">Toko</span>
-            </Link>
+            </a>
             <button
               type="button"
               onClick={() => void handleLogout()}
