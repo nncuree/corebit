@@ -8,6 +8,7 @@ import {
 } from '@/data/subscriptions'
 import { useStore } from '@/context/StoreContext'
 import { Navbar } from '@/components/Navbar'
+import { CoreBitLogo } from '@/components/CoreBitLogo'
 import { HeroAndCategories } from '@/components/HeroAndCategories'
 import { StorefrontSections } from '@/components/StorefrontSections'
 import { ProductDetailModal } from '@/components/ProductDetailModal'
@@ -70,9 +71,7 @@ export default function HomePage() {
                 onClick={() => setActiveCategory('ALL')}
                 className="inline-flex items-center gap-2.5"
               >
-                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F3D91] text-sm font-extrabold text-[#7DD3FC]">
-                  CB
-                </span>
+                <CoreBitLogo variant="on-light" className="h-9 w-9 shrink-0 shadow-xs" />
                 <span className="text-lg font-extrabold tracking-tight text-[#0B1E3D]">
                   CoreBit
                 </span>

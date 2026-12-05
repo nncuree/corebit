@@ -1,0 +1,22 @@
+<svg viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="cb-bg" x1="4" y1="4" x2="44" y2="44" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#164EC0" />
+      <stop offset="100%" stop-color="#0A2760" />
+    </linearGradient>
+    <linearGradient id="cb-core-top" x1="18" y1="18" x2="26" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BAE6FD" />
+      <stop offset="100%" stop-color="#38BDF8" />
+    </linearGradient>
+    <linearGradient id="cb-core-bot" x1="22" y1="22" x2="31" y2="31" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" />
+      <stop offset="100%" stop-color="#0284C7" />
+    </linearGradient>
+  </defs>
+  <rect x="1" y="1" width="46" height="46" rx="12" fill="url(#cb-bg)" />
+  <path d="M 10.48 33.46 A 16.5 16.5 0 0 1 32.25 9.71 L 29.60 14.30 A 11.2 11.2 0 0 0 14.83 30.42 Z" fill="#FFFFFF" />
+  <path d="M 40.25 21.14 A 16.5 16.5 0 0 1 14.54 37.52 L 17.58 33.17 A 11.2 11.2 0 0 0 35.03 22.06 Z" fill="#E0F2FE" fill-opacity="0.92" />
+  <polygon points="24,17.2 30.8,24 24,24 17.2,24" fill="url(#cb-core-top)" />
+  <polygon points="17.2,24 24,24 30.8,24 24,30.8" fill="url(#cb-core-bot)" />
+  <rect x="32.7" y="12.95" width="5.9" height="5.9" rx="1.4" transform="rotate(45 35.65 15.9)" fill="#7DD3FC" />
+</svg>

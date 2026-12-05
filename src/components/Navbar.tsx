@@ -5,6 +5,7 @@ import { motion } from 'framer-motion'
 import { Globe, Search, ShoppingBag, Wallet, X } from 'lucide-react'
 import { formatPrice } from '@/lib/i18n'
 import { useStore } from '@/context/StoreContext'
+import { CoreBitLogo } from './CoreBitLogo'
 
 interface NavbarProps {
   searchQuery: string
@@ -42,9 +43,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           onClick={() => onSelectCategory('ALL')}
           className="flex shrink-0 items-center gap-2.5 text-white"
         >
-          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#7DD3FC] text-sm font-extrabold tracking-tight text-[#08214D] shadow-xs">
-            CB
-          </span>
+          <CoreBitLogo variant="on-dark" className="h-9 w-9 shrink-0 shadow-xs" />
           <span className="text-lg font-extrabold tracking-tight">CoreBit</span>
         </a>
 
