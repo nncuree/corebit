@@ -30,8 +30,15 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="id" className={`${jakarta.variable} ${jetbrainsMono.variable}`}>
-      <body className="min-h-screen bg-[#F7F8FA] text-[#0B1E3D]">
+    <html
+      lang="id"
+      suppressHydrationWarning
+      className={`${jakarta.variable} ${jetbrainsMono.variable}`}
+    >
+      <body
+        suppressHydrationWarning
+        className="min-h-screen bg-[#F7F8FA] text-[#0B1E3D]"
+      >
         <StoreProvider>{children}</StoreProvider>
       </body>
     </html>

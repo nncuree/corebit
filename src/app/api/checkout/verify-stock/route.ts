@@ -223,30 +223,10 @@ export async function POST(request: Request) {
       })
     }
 
-    // Auto-verify payment and immediately check & reserve live stock
-    const verification = verifyAndReserveStock(safeOrderRef, sanitizedItems)
-    if (proofMeta) {
-      verification.proof = {
-        id: proofMeta.id,
-        fileName: proofMeta.fileName,
-        sizeBytes: proofMeta.sizeBytes,
-        ...(proofMeta.referenceNote ? { referenceNote: proofMeta.referenceNote } : {}),
-      }
-    }
-
-    const isOutOfStock = verification.overallStatus === 'OUT_OF_STOCK'
-    const finalStatus = isOutOfStock ? 'REJECTED_TO_BALANCE' : 'APPROVED'
-    const failureReason = isOutOfStock
-      ? 'Stok paket yang dipilih sedang habis. Dana otomatis masuk ke Saldo CoreBit dan bisa langsung dipakai untuk produk lain.'
-      : undefined
-
-    if (failureReason) {
-      verification.failureReason = failureReason
-    }
-
+    // Save QRIS / BNB Chain order as PENDING_ADMIN so admin manually reviews payment proof before confirming
     createOrderRecord({
       orderRef: safeOrderRef,
-      status: finalStatus,
+      status: 'PENDING_ADMIN',
       customerName,
       customerEmail: customerEmail || undefined,
       customerWhatsapp,
@@ -257,15 +237,11 @@ export async function POST(request: Request) {
       totalAmount,
       items: sanitizedItems,
       proof: proofMeta,
-      stockResult: verification,
-      failureReason,
     })
 
     return NextResponse.json({
       orderRef: safeOrderRef,
-      status: finalStatus,
-      stockResult: verification,
-      ...(failureReason ? { failureReason } : {}),
+      status: 'PENDING_ADMIN',
     })
   } catch {
     return NextResponse.json(

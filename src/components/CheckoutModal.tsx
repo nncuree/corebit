@@ -372,9 +372,49 @@ export const CheckoutModal: React.FC = () => {
         failureReason?: string | null
       }
 
-      // 3. Check stock availability
+      // 2. Wait for manual admin confirmation if status is PENDING_ADMIN
+      if (initialData.status === 'PENDING_ADMIN') {
+        while (!pollCancelledRef.current) {
+          await new Promise((resolve) => window.setTimeout(resolve, 2500))
+          if (pollCancelledRef.current) return
+          try {
+            const statusRes = await fetch(
+              `/api/orders/${encodeURIComponent(activeOrderRef)}`,
+              { cache: 'no-store' },
+            )
+            if (!statusRes.ok) continue
+            const polled = (await statusRes.json()) as {
+              orderRef: string
+              status: 'PENDING_ADMIN' | 'APPROVED' | 'REJECTED_TO_BALANCE'
+              stockResult?: StockVerificationResponse | null
+              adminNote?: string | null
+              failureReason?: string | null
+            }
+            if (polled.status !== 'PENDING_ADMIN') {
+              setCheckStep(3)
+              await new Promise((resolve) => window.setTimeout(resolve, 900))
+              if (pollCancelledRef.current) return
+              finalizeDecision({
+                status:
+                  polled.status === 'REJECTED_TO_BALANCE'
+                    ? 'REJECTED_TO_BALANCE'
+                    : 'APPROVED',
+                stockResult: polled.stockResult,
+                adminNote: polled.adminNote,
+                failureReason: polled.failureReason,
+              })
+              return
+            }
+          } catch {
+            // Keep polling on transient network hiccup
+          }
+        }
+        return
+      }
+
+      // 3. Check stock availability (for instant balance payments)
       setCheckStep(3)
-      await new Promise((resolve) => window.setTimeout(resolve, 1200))
+      await new Promise((resolve) => window.setTimeout(resolve, 1000))
       if (pollCancelledRef.current) return
 
       finalizeDecision({
@@ -910,19 +950,48 @@ export const CheckoutModal: React.FC = () => {
                   <h2 id="checkout-title" className="mt-0.5 text-lg font-extrabold text-[#0B1E3D]">
                     {paymentMethod === 'QRIS'
                       ? isEn
-                        ? 'QRIS Payment'
-                        : 'Pembayaran QRIS'
+                        ? 'Complete QRIS Payment'
+                        : 'Selesaikan Pembayaran QRIS'
                       : isEn
-                        ? `${cryptoInfo.label} Payment`
-                        : `Pembayaran ${cryptoInfo.label}`}
+                        ? `Pay via ${cryptoInfo.label}`
+                        : `Bayar via ${cryptoInfo.label}`}
                   </h2>
                 </div>
 
+                {/* Compact 3-step payment progress */}
+                <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#F3F8FE] p-1">
+                  {[
+                    { num: 1, label: isEn ? 'Pay' : 'Bayar', active: true, done: false },
+                    { num: 2, label: isEn ? 'Proof' : 'Bukti', active: false, done: false },
+                    { num: 3, label: isEn ? 'Verify' : 'Verifikasi', active: false, done: false },
+                  ].map((s) => (
+                    <div
+                      key={s.num}
+                      className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-bold ${
+                        s.active
+                          ? 'bg-[#0F3D91] text-white shadow-xs'
+                          : 'text-[#526D91]'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-extrabold ${
+                          s.active ? 'bg-white/20 text-white' : 'bg-[#DCE8F8] text-[#435D80]'
+                        }`}
+                      >
+                        {s.num}
+                      </span>
+                      <span>{s.label}</span>
+                    </div>
+                  ))}
+                </div>
+
                 {paymentMethod === 'QRIS' ? (
-                  <div className="overflow-hidden rounded-2xl border border-[#DCE8F8] bg-white">
+                  <div className="overflow-hidden rounded-2xl border border-[#DCE8F8] bg-white shadow-xs">
                     <div className="flex items-center justify-between gap-2 border-b border-[#E8F1FC] bg-[#F8FBFF] px-4 py-3">
                       <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-[#526D91]">Merchant</p>
+                        <p className="text-[11px] font-medium text-[#526D91]">
+                          {isEn ? 'Verified Merchant' : 'Merchant Resmi'}
+                        </p>
                         <p className="truncate text-sm font-extrabold text-[#0B1E3D]">
                           {MERCHANT_QRIS_NAME}
                         </p>
@@ -933,24 +1002,31 @@ export const CheckoutModal: React.FC = () => {
                       </span>
                     </div>
 
-                    <div className="flex justify-center bg-white px-4 py-4 sm:px-6 sm:py-5">
-                      <div className="h-44 w-44 overflow-hidden rounded-xl sm:h-52 sm:w-52">
-                        <img
-                          src="/images/qris-corebit.jpg"
-                          alt={`QRIS ${MERCHANT_QRIS_NAME}`}
-                          width={208}
-                          height={208}
-                          className="h-full w-full scale-[1.03] object-contain"
-                        />
+                    <div className="flex flex-col items-center bg-[#FAFCFF] px-4 py-5 sm:px-6">
+                      <div className="rounded-2xl border border-[#DCE8F8] bg-white p-3 shadow-xs">
+                        <div className="h-48 w-48 overflow-hidden rounded-xl sm:h-52 sm:w-52">
+                          <img
+                            src="/images/qris-corebit.jpg"
+                            alt={`QRIS ${MERCHANT_QRIS_NAME}`}
+                            width={208}
+                            height={208}
+                            className="h-full w-full scale-[1.03] object-contain"
+                          />
+                        </div>
                       </div>
+                      <p className="mt-3 text-center text-[11px] font-medium text-[#526D91]">
+                        {isEn
+                          ? 'Scan with GoPay, OVO, DANA, ShopeePay, or mobile banking'
+                          : 'Scan lewat GoPay, OVO, DANA, ShopeePay, atau Mobile Banking'}
+                      </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E8F1FC] bg-[#F8FBFF] px-4 py-3.5">
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E8F1FC] bg-white px-4 py-3.5">
                       <div>
                         <p className="text-[11px] font-medium text-[#526D91]">
-                          {isEn ? 'Total Amount (IDR)' : 'Total Bayar'}
+                          {isEn ? 'Exact Amount (IDR)' : 'Total Bayar'}
                         </p>
-                        <p className="font-mono-num text-lg font-extrabold text-[#0F3D91]">
+                        <p className="font-mono-num text-xl font-extrabold text-[#0F3D91]">
                           {formatRupiah(grandTotal)}
                         </p>
                         {isEn && (
@@ -963,7 +1039,7 @@ export const CheckoutModal: React.FC = () => {
                         <button
                           type="button"
                           onClick={() => void handleCopyText(String(grandTotal), 'nominal')}
-                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#C5DCF7] bg-white px-3 text-xs font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#C5DCF7] bg-[#F8FBFF] px-3.5 text-xs font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
                         >
                           {copiedNominal ? (
                             <>
@@ -980,61 +1056,54 @@ export const CheckoutModal: React.FC = () => {
                         <a
                           href="/images/qris-corebit.jpg"
                           download="QRIS-CoreBit-Store.jpg"
-                          className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-[#C5DCF7] bg-white px-3 text-xs font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#C5DCF7] bg-[#F8FBFF] px-3.5 text-xs font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
                         >
                           <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          {isEn ? 'Save' : 'Unduh'}
+                          {isEn ? 'Save QR' : 'Simpan QR'}
                         </a>
                       </div>
                     </div>
                   </div>
                 ) : (
-                  <div className="space-y-4 rounded-2xl border border-[#DCE8F8] bg-[#F8FBFF] p-4 sm:p-5">
-                    <div className="flex items-center justify-between gap-3">
-                      <div>
-                        <p className="text-[11px] font-medium text-[#526D91]">
-                          {isEn ? 'Amount to Send' : 'Total Kirim'}
-                        </p>
-                        <p className="font-mono-num text-2xl font-extrabold text-[#0F3D91]">
-                          {usdtAmount} USDT
-                        </p>
-                        <p className="text-[11px] text-[#526D91]">
-                          {formatPrice(grandTotal, locale)}
-                        </p>
+                  <div className="overflow-hidden rounded-2xl border border-[#DCE8F8] bg-white shadow-xs">
+                    <div className="flex items-center justify-between gap-2 border-b border-[#E8F1FC] bg-[#F8FBFF] px-4 py-3">
+                      <div className="flex items-center gap-2">
+                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FEF3C7] text-[#B45309]">
+                          <Coins className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <div>
+                          <p className="text-[11px] font-medium text-[#526D91]">
+                            {isEn ? 'Network' : 'Jaringan'}
+                          </p>
+                          <p className="text-xs font-extrabold text-[#0B1E3D]">
+                            BNB Chain (BEP-20)
+                          </p>
+                        </div>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopyText(usdtAmount, 'nominal')}
-                        className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl border border-[#C5DCF7] bg-white px-3 text-xs font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
-                      >
-                        {copiedNominal ? (
-                          <>
-                            <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                            {isEn ? 'Copied' : 'Tersalin'}
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                            {isEn ? 'Copy' : 'Salin'}
-                          </>
-                        )}
-                      </button>
+                      <span className="inline-flex shrink-0 items-center rounded-lg bg-[#E0F2FE] px-2.5 py-1 text-[11px] font-extrabold text-[#0F3D91]">
+                        USDT · BEP-20
+                      </span>
                     </div>
 
-                    <div className="border-t border-[#DCE8F8] pt-3.5">
-                      <p className="text-[11px] font-medium text-[#526D91]">
-                        {isEn ? 'Wallet Address' : 'Alamat Wallet'} · {cryptoInfo.chain}
-                      </p>
-                      <div className="mt-1.5 flex items-center justify-between gap-2 rounded-xl border border-[#DCE8F8] bg-white px-3 py-2.5">
-                        <span className="font-mono-num truncate text-xs font-bold text-[#0B1E3D]">
-                          {cryptoInfo.address}
-                        </span>
+                    <div className="space-y-3.5 p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E8F1FC] bg-[#F8FBFF] px-3.5 py-3">
+                        <div>
+                          <p className="text-[11px] font-medium text-[#526D91]">
+                            {isEn ? 'Exact Amount to Send' : 'Nominal Transfer'}
+                          </p>
+                          <p className="font-mono-num text-2xl font-extrabold text-[#0F3D91]">
+                            {usdtAmount} USDT
+                          </p>
+                          <p className="text-[11px] text-[#526D91]">
+                            ≈ {formatPrice(grandTotal, locale)}
+                          </p>
+                        </div>
                         <button
                           type="button"
-                          onClick={() => void handleCopyText(cryptoInfo.address, 'addr')}
-                          className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-lg bg-[#F3F8FE] px-2.5 text-xs font-bold text-[#0F3D91] hover:bg-[#E0F2FE]"
+                          onClick={() => void handleCopyText(usdtAmount, 'nominal')}
+                          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#C5DCF7] bg-white px-3.5 text-xs font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
                         >
-                          {copiedAddr ? (
+                          {copiedNominal ? (
                             <>
                               <Check className="h-3.5 w-3.5" aria-hidden="true" />
                               {isEn ? 'Copied' : 'Tersalin'}
@@ -1046,6 +1115,43 @@ export const CheckoutModal: React.FC = () => {
                             </>
                           )}
                         </button>
+                      </div>
+
+                      <div>
+                        <p className="text-[11px] font-semibold text-[#526D91]">
+                          {isEn ? 'Destination Wallet Address' : 'Alamat Wallet Tujuan'}
+                        </p>
+                        <div className="mt-1.5 flex items-center justify-between gap-2.5 rounded-xl border border-[#DCE8F8] bg-[#FAFCFF] px-3.5 py-2.5">
+                          <span className="font-mono-num break-all text-xs font-bold leading-relaxed text-[#0B1E3D]">
+                            {cryptoInfo.address}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyText(cryptoInfo.address, 'addr')}
+                            className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-[#C5DCF7] bg-white px-3 text-xs font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
+                          >
+                            {copiedAddr ? (
+                              <>
+                                <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                                {isEn ? 'Copied' : 'Tersalin'}
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                                {isEn ? 'Copy' : 'Salin'}
+                              </>
+                            )}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="flex items-start gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2.5 text-[11px] font-medium text-[#92400E]">
+                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                        <span>
+                          {isEn
+                            ? 'Make sure to send USDT via BNB Chain (BEP-20) so verification succeeds.'
+                            : 'Pastikan mengirim USDT melalui jaringan BNB Chain (BEP-20) agar verifikasi berhasil.'}
+                        </span>
                       </div>
                     </div>
                   </div>
@@ -1083,6 +1189,39 @@ export const CheckoutModal: React.FC = () => {
                   <h2 id="checkout-title" className="mt-0.5 text-lg font-extrabold text-[#0B1E3D]">
                     {isEn ? 'Upload Payment Proof' : 'Kirim Bukti Pembayaran'}
                   </h2>
+                </div>
+
+                {/* Compact 3-step payment progress */}
+                <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#F3F8FE] p-1">
+                  {[
+                    { num: 1, label: isEn ? 'Pay' : 'Bayar', active: false, done: true },
+                    { num: 2, label: isEn ? 'Proof' : 'Bukti', active: true, done: false },
+                    { num: 3, label: isEn ? 'Verify' : 'Verifikasi', active: false, done: false },
+                  ].map((s) => (
+                    <div
+                      key={s.num}
+                      className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-bold ${
+                        s.active
+                          ? 'bg-[#0F3D91] text-white shadow-xs'
+                          : s.done
+                            ? 'bg-[#E0F2FE] text-[#0F3D91]'
+                            : 'text-[#526D91]'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-extrabold ${
+                          s.active
+                            ? 'bg-white/20 text-white'
+                            : s.done
+                              ? 'bg-[#0F3D91] text-white'
+                              : 'bg-[#DCE8F8] text-[#435D80]'
+                        }`}
+                      >
+                        {s.done ? <Check className="h-2.5 w-2.5" aria-hidden="true" /> : s.num}
+                      </span>
+                      <span>{s.label}</span>
+                    </div>
+                  ))}
                 </div>
 
                 <div className="overflow-hidden rounded-2xl border border-[#DCE8F8] bg-white">
@@ -1278,17 +1417,25 @@ export const CheckoutModal: React.FC = () => {
                           ? 'Uploading Payment Proof...'
                           : 'Mengunggah Bukti Pembayaran...'
                       : checkStep === 2
-                        ? isEn
-                          ? 'Verifying Payment...'
-                          : 'Memverifikasi Pembayaran...'
+                        ? paymentMethod === 'BALANCE'
+                          ? isEn
+                            ? 'Verifying Payment...'
+                            : 'Memverifikasi Pembayaran...'
+                          : isEn
+                            ? 'Waiting for Admin Confirmation...'
+                            : 'Menunggu Konfirmasi Admin...'
                         : isEn
                           ? 'Checking Stock Availability...'
                           : 'Mengecek Ketersediaan Stok...'}
                   </h2>
                   <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[#435D80]">
-                    {isEn
-                      ? 'Please wait a moment while we verify your order automatically.'
-                      : 'Mohon tunggu sebentar, proses verifikasi berjalan otomatis.'}
+                    {checkStep === 2 && paymentMethod !== 'BALANCE'
+                      ? isEn
+                        ? 'Your payment proof has been received. Please wait while our admin reviews and confirms your order.'
+                        : 'Bukti pembayaran sudah diterima. Mohon tunggu admin memeriksa & mengonfirmasi pesananmu.'
+                      : isEn
+                        ? 'Please wait a moment while we process your order.'
+                        : 'Mohon tunggu sebentar, pesanan sedang diproses.'}
                   </p>
                 </div>
 
@@ -1321,7 +1468,14 @@ export const CheckoutModal: React.FC = () => {
                     },
                     {
                       step: 2,
-                      label: isEn ? 'Verify payment' : 'Memverifikasi pembayaran',
+                      label:
+                        paymentMethod === 'BALANCE'
+                          ? isEn
+                            ? 'Verify payment'
+                            : 'Memverifikasi pembayaran'
+                          : isEn
+                            ? 'Waiting for admin confirmation'
+                            : 'Menunggu konfirmasi admin',
                     },
                     {
                       step: 3,

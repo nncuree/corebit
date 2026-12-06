@@ -56,6 +56,7 @@ export interface FlyParticle {
 interface StoreContextValue {
   locale: Locale
   setLocale: (next: Locale) => void
+  products: SubscriptionProduct[]
   cart: CartItem[]
   wishlist: string[]
   stockMap: Record<string, number>
@@ -103,6 +104,7 @@ const StoreContext = createContext<StoreContextValue | null>(null)
 
 export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [locale, setLocaleState] = useState<Locale>('id')
+  const [products, setProducts] = useState<SubscriptionProduct[]>(SUBSCRIPTIONS)
   const [cart, setCart] = useState<CartItem[]>([])
   const [wishlist, setWishlist] = useState<string[]>([])
   const [stockMap, setStockMap] = useState<Record<string, number>>(INITIAL_STOCK)
@@ -188,15 +190,19 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
   useEffect(() => {
     let active = true
-    fetch('/api/stock', { cache: 'no-store' })
+    fetch('/api/products', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
-      .then((data: { stock?: Record<string, number> } | null) => {
-        if (active && data?.stock) {
+      .then((data: { products?: SubscriptionProduct[]; stock?: Record<string, number> } | null) => {
+        if (!active || !data) return
+        if (Array.isArray(data.products) && data.products.length > 0) {
+          setProducts(data.products)
+        }
+        if (data.stock) {
           setStockMap(data.stock)
         }
       })
       .catch(() => {
-        // Fallback to INITIAL_STOCK if offline
+        // Fallback to static SUBSCRIPTIONS & INITIAL_STOCK if offline
       })
     return () => {
       active = false
@@ -462,6 +468,7 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const value: StoreContextValue = {
     locale,
     setLocale,
+    products,
     cart,
     wishlist,
     stockMap,

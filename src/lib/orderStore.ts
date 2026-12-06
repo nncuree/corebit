@@ -226,3 +226,47 @@ export function rejectOrderByAdmin(
   persistOrders(map)
   return { ok: true, order: updated }
 }
+
+export function updateOrderByAdmin(
+  orderRef: string,
+  patch: {
+    customerName?: string
+    customerEmail?: string
+    customerWhatsapp?: string
+    adminNote?: string
+  },
+): { ok: true; order: OrderRecord } | { ok: false; error: string } {
+  const map = ensureOrderMap()
+  const existing = map.get(orderRef)
+  if (!existing) {
+    return { ok: false, error: 'Pesanan tidak ditemukan.' }
+  }
+  const updated: OrderRecord = {
+    ...existing,
+    ...(patch.customerName !== undefined
+      ? { customerName: patch.customerName.trim() || existing.customerName }
+      : {}),
+    ...(patch.customerEmail !== undefined
+      ? { customerEmail: patch.customerEmail.trim() || undefined }
+      : {}),
+    ...(patch.customerWhatsapp !== undefined
+      ? { customerWhatsapp: patch.customerWhatsapp.trim() || existing.customerWhatsapp }
+      : {}),
+    ...(patch.adminNote !== undefined
+      ? { adminNote: patch.adminNote.trim() || undefined }
+      : {}),
+    updatedAt: new Date().toISOString(),
+  }
+  map.set(orderRef, updated)
+  persistOrders(map)
+  return { ok: true, order: updated }
+}
+
+export function deleteOrderByAdmin(orderRef: string): boolean {
+  const map = ensureOrderMap()
+  const existed = map.delete(orderRef)
+  if (existed) {
+    persistOrders(map)
+  }
+  return existed
+}

@@ -48,28 +48,28 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
   onInspectProduct,
   catalogRef,
 }) => {
-  const { locale, addBundleToCart, addToCart } = useStore()
+  const { locale, products, addBundleToCart, addToCart } = useStore()
   const isEn = locale === 'en'
   const [bestSellerTab, setBestSellerTab] = useState<'ALL' | SubscriptionCategory>('ALL')
   const [accessFilter, setAccessFilter] = useState<'ALL' | PlanAccessType>('ALL')
   const [sortBy, setSortBy] = useState<'POPULAR' | 'PRICE_ASC' | 'PRICE_DESC'>('POPULAR')
 
   const featuredProducts = useMemo(
-    () => SUBSCRIPTIONS.filter((p) => p.featured).slice(0, 10),
-    [],
+    () => products.filter((p) => p.featured).slice(0, 10),
+    [products],
   )
 
   const bestSellerProducts = useMemo(() => {
     const base =
       bestSellerTab === 'ALL'
-        ? SUBSCRIPTIONS.filter((p) => p.bestSeller)
-        : SUBSCRIPTIONS.filter((p) => p.category === bestSellerTab)
+        ? products.filter((p) => p.bestSeller)
+        : products.filter((p) => p.category === bestSellerTab)
     return base.slice(0, 5)
-  }, [bestSellerTab])
+  }, [bestSellerTab, products])
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
-    const list = SUBSCRIPTIONS.filter((p) => {
+    const list = products.filter((p) => {
       if (activeCategory !== 'ALL' && p.category !== activeCategory) return false
       if (accessFilter !== 'ALL' && p.accessType !== accessFilter) return false
       if (q) {
@@ -84,7 +84,7 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
     if (sortBy === 'PRICE_ASC') return [...list].sort((a, b) => a.price - b.price)
     if (sortBy === 'PRICE_DESC') return [...list].sort((a, b) => b.price - a.price)
     return list
-  }, [searchQuery, activeCategory, accessFilter, sortBy])
+  }, [searchQuery, activeCategory, accessFilter, sortBy, products])
 
   const whyCards = isEn
     ? [

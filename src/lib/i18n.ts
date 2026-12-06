@@ -237,22 +237,22 @@ const BUNDLE_EN: Record<string, { title: string; subtitle: string }> = {
 const PROMO_EN: Record<string, { kicker: string; headline: string; description: string }> = {
   'promo-1': {
     kicker: 'Save',
-    headline: '$4.38',
-    description: 'Claude Pro 1-month plan at 22% off official retail pricing.',
+    headline: '$7.25',
+    description: 'Claude Pro 1-month plan at 36% off official retail pricing.',
   },
   'promo-2': {
     kicker: 'Discount',
-    headline: '23%',
+    headline: '37%',
     description: 'Gemini AI Pro + Google One 2TB activated on your own email.',
   },
   'promo-3': {
     kicker: 'Discount',
-    headline: '24%',
-    description: 'Canva Pro official invite starting at $4.50 per month.',
+    headline: '38%',
+    description: 'Canva Pro official invite starting at $3.69 per month.',
   },
   'promo-4': {
     kicker: 'Discount',
-    headline: '22%',
+    headline: '36%',
     description: 'ChatGPT Plus 1-month private account below official retail price.',
   },
 }

@@ -11,16 +11,57 @@ import {
   LogOut,
   MessageCircle,
   Minus,
+  Pencil,
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   X,
 } from 'lucide-react'
-import { formatRupiah, SUBSCRIPTIONS } from '@/data/subscriptions'
+import {
+  formatRupiah,
+  SUBSCRIPTIONS,
+  type PlanAccessType,
+  type SubscriptionCategory,
+  type SubscriptionProduct,
+} from '@/data/subscriptions'
+import { CoreBitLogo } from '@/components/CoreBitLogo'
 import { ServiceLogo } from '@/components/ServiceLogo'
 import type { OrderRecord } from '@/lib/orderStore'
 
-type AdminTab = 'PENDING' | 'ALL' | 'APPROVED' | 'REJECTED' | 'STOCK'
+type AdminTab = 'PENDING' | 'ALL' | 'APPROVED' | 'REJECTED' | 'PRODUCTS' | 'STOCK'
+
+interface ProductFormState {
+  id: string | null
+  name: string
+  shortLabel: string
+  category: SubscriptionCategory
+  accessType: PlanAccessType
+  durationLabel: string
+  price: string
+  originalPrice: string
+  initialStock: string
+  description: string
+  highlightsText: string
+  featured: boolean
+  bestSeller: boolean
+}
+
+const EMPTY_PRODUCT_FORM: ProductFormState = {
+  id: null,
+  name: '',
+  shortLabel: '',
+  category: 'AI Tools',
+  accessType: 'Private',
+  durationLabel: '1 Bulan',
+  price: '',
+  originalPrice: '',
+  initialStock: '10',
+  description: '',
+  highlightsText: 'Akun Private\nBisa pakai email sendiri atau akun baru',
+  featured: true,
+  bestSeller: false,
+}
 
 interface AdminOrdersResponse {
   orders: OrderRecord[]
@@ -77,24 +118,40 @@ export default function AdminDashboardPage() {
   const [tab, setTab] = useState<AdminTab>('PENDING')
   const [searchQuery, setSearchQuery] = useState('')
   const [data, setData] = useState<AdminOrdersResponse | null>(null)
+  const [products, setProducts] = useState<SubscriptionProduct[]>(SUBSCRIPTIONS)
   const [loadingOrders, setLoadingOrders] = useState(false)
   const [actionBusyRef, setActionBusyRef] = useState<string | null>(null)
   const [stockBusyId, setStockBusyId] = useState<string | null>(null)
   const [actionFeedback, setActionFeedback] = useState<string>('')
   const [inspectedOrder, setInspectedOrder] = useState<OrderRecord | null>(null)
   const [modalNote, setModalNote] = useState('')
+  const [editOrderName, setEditOrderName] = useState('')
+  const [editOrderPhone, setEditOrderPhone] = useState('')
+  const [editOrderEmail, setEditOrderEmail] = useState('')
+  const [productModalOpen, setProductModalOpen] = useState(false)
+  const [productForm, setProductForm] = useState<ProductFormState>(EMPTY_PRODUCT_FORM)
+  const [savingProduct, setSavingProduct] = useState(false)
 
   const fetchAdminData = useCallback(async (silent = false) => {
     if (!silent) setLoadingOrders(true)
     try {
-      const res = await fetch('/api/admin/orders', { cache: 'no-store' })
-      if (res.status === 401) {
+      const [ordersRes, productsRes] = await Promise.all([
+        fetch('/api/admin/orders', { cache: 'no-store' }),
+        fetch('/api/admin/products', { cache: 'no-store' }),
+      ])
+      if (ordersRes.status === 401 || productsRes.status === 401) {
         setAuthenticated(false)
         return
       }
-      if (res.ok) {
-        const json = (await res.json()) as AdminOrdersResponse
+      if (ordersRes.ok) {
+        const json = (await ordersRes.json()) as AdminOrdersResponse
         setData(json)
+      }
+      if (productsRes.ok) {
+        const pJson = (await productsRes.json()) as { products?: SubscriptionProduct[] }
+        if (Array.isArray(pJson.products)) {
+          setProducts(pJson.products)
+        }
       }
     } catch {
       // Ignore transient poll errors
@@ -220,6 +277,145 @@ export default function AdminDashboardPage() {
     }
   }
 
+  const openOrderModal = (order: OrderRecord) => {
+    setInspectedOrder(order)
+    setModalNote(order.adminNote || '')
+    setEditOrderName(order.customerName)
+    setEditOrderPhone(order.customerWhatsapp)
+    setEditOrderEmail(order.customerEmail || '')
+  }
+
+  const handleSaveOrderEdit = async () => {
+    if (!inspectedOrder) return
+    setActionBusyRef(inspectedOrder.orderRef)
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(inspectedOrder.orderRef)}`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          customerName: editOrderName,
+          customerWhatsapp: editOrderPhone,
+          customerEmail: editOrderEmail,
+          adminNote: modalNote,
+        }),
+      })
+      if (res.ok) {
+        setActionFeedback(`Data order #${inspectedOrder.orderRef} berhasil diperbarui.`)
+        setInspectedOrder(null)
+        await fetchAdminData(true)
+      } else {
+        setActionFeedback('Gagal memperbarui data order.')
+      }
+    } finally {
+      setActionBusyRef(null)
+    }
+  }
+
+  const handleDeleteOrder = async (orderRef: string) => {
+    if (!window.confirm(`Hapus riwayat pesanan #${orderRef}?`)) return
+    setActionBusyRef(orderRef)
+    try {
+      const res = await fetch(`/api/admin/orders/${encodeURIComponent(orderRef)}`, {
+        method: 'DELETE',
+      })
+      if (res.ok) {
+        setActionFeedback(`Order #${orderRef} dihapus.`)
+        if (inspectedOrder?.orderRef === orderRef) setInspectedOrder(null)
+        await fetchAdminData(true)
+      }
+    } finally {
+      setActionBusyRef(null)
+    }
+  }
+
+  const openCreateProduct = () => {
+    setProductForm(EMPTY_PRODUCT_FORM)
+    setProductModalOpen(true)
+  }
+
+  const openEditProduct = (prod: SubscriptionProduct) => {
+    setProductForm({
+      id: prod.id,
+      name: prod.name,
+      shortLabel: prod.shortLabel,
+      category: prod.category,
+      accessType: prod.accessType,
+      durationLabel: prod.durationLabel,
+      price: String(prod.price),
+      originalPrice: String(prod.originalPrice),
+      initialStock: String(typeof stock[prod.id] === 'number' ? stock[prod.id] : 0),
+      description: prod.description,
+      highlightsText: prod.highlights.join('\n'),
+      featured: Boolean(prod.featured),
+      bestSeller: Boolean(prod.bestSeller),
+    })
+    setProductModalOpen(true)
+  }
+
+  const handleSaveProduct = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setSavingProduct(true)
+    setActionFeedback('')
+    try {
+      const payload = {
+        name: productForm.name,
+        shortLabel: productForm.shortLabel,
+        category: productForm.category,
+        accessType: productForm.accessType,
+        durationLabel: productForm.durationLabel,
+        price: Number(productForm.price),
+        originalPrice: productForm.originalPrice ? Number(productForm.originalPrice) : undefined,
+        initialStock: Number(productForm.initialStock),
+        description: productForm.description,
+        highlights: productForm.highlightsText
+          .split('\n')
+          .map((s) => s.trim())
+          .filter(Boolean),
+        featured: productForm.featured,
+        bestSeller: productForm.bestSeller,
+      }
+      const isEdit = Boolean(productForm.id)
+      const res = await fetch(
+        isEdit
+          ? `/api/admin/products/${encodeURIComponent(productForm.id!)}`
+          : '/api/admin/products',
+        {
+          method: isEdit ? 'PATCH' : 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        },
+      )
+      const json = (await res.json().catch(() => ({}))) as { error?: string }
+      if (!res.ok) {
+        setActionFeedback(json.error || 'Gagal menyimpan produk.')
+        return
+      }
+      setActionFeedback(
+        isEdit ? `Produk "${productForm.name}" diperbarui.` : `Produk "${productForm.name}" ditambahkan.`,
+      )
+      setProductModalOpen(false)
+      await fetchAdminData(true)
+    } finally {
+      setSavingProduct(false)
+    }
+  }
+
+  const handleDeleteProduct = async (prod: SubscriptionProduct) => {
+    if (!window.confirm(`Hapus produk "${prod.name}" dari katalog toko?`)) return
+    setStockBusyId(prod.id)
+    try {
+      const res = await fetch(`/api/admin/products/${encodeURIComponent(prod.id)}`, {
+        method: 'DELETE',
+      })
+      if (res.ok) {
+        setActionFeedback(`Produk "${prod.name}" dihapus dari katalog.`)
+        await fetchAdminData(true)
+      }
+    } finally {
+      setStockBusyId(null)
+    }
+  }
+
   const orders = data?.orders ?? []
   const stock = data?.stock ?? {}
   const summary = data?.summary ?? {
@@ -259,12 +455,10 @@ export default function AdminDashboardPage() {
       <div className="flex min-h-screen items-center justify-center bg-[#F7F8FA] p-4">
         <div className="w-full max-w-xs rounded-2xl border border-[#E6EAF0] bg-white p-6 shadow-sm">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#0F3D91] text-xs font-extrabold text-[#7DD3FC]">
-              CB
-            </span>
+            <CoreBitLogo variant="on-light" className="h-9 w-9 shrink-0" />
             <div>
               <h1 className="text-base font-extrabold text-[#0B1E3D]">CoreBit Admin</h1>
-              <p className="text-[11px] text-[#64748B]">Konfirmasi Pembayaran & Stok</p>
+              <p className="text-[11px] text-[#64748B]">Konfirmasi Pembayaran & CRUD</p>
             </div>
           </div>
 
@@ -323,9 +517,7 @@ export default function AdminDashboardPage() {
       <header className="sticky top-0 z-30 bg-[#0F3D91] text-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#7DD3FC] text-xs font-extrabold text-[#08214D]">
-              CB
-            </span>
+            <CoreBitLogo variant="on-dark" className="h-8 w-8 shrink-0" />
             <span className="text-sm font-extrabold tracking-tight">CoreBit Admin</span>
             <span className="hidden items-center gap-1 rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-semibold text-sky-100 sm:inline-flex">
               <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -422,6 +614,7 @@ export default function AdminDashboardPage() {
                 ['ALL', `Semua (${summary.totalOrders})`],
                 ['APPROVED', `Sukses (${summary.approvedCount})`],
                 ['REJECTED', `Masuk Saldo (${summary.rejectedCount})`],
+                ['PRODUCTS', `Produk (${products.length})`],
                 ['STOCK', 'Stok'],
               ] as const
             ).map(([id, label]) => (
@@ -440,7 +633,16 @@ export default function AdminDashboardPage() {
             ))}
           </div>
 
-          {tab !== 'STOCK' && (
+          {tab === 'PRODUCTS' ? (
+            <button
+              type="button"
+              onClick={openCreateProduct}
+              className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0F3D91] px-3.5 text-xs font-extrabold text-white hover:bg-[#092966]"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Tambah Produk
+            </button>
+          ) : tab !== 'STOCK' ? (
             <div className="relative w-full sm:w-64">
               <Search
                 className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#64748B]"
@@ -454,11 +656,80 @@ export default function AdminDashboardPage() {
                 className="h-9 w-full rounded-lg border border-[#E6EAF0] bg-white pl-8 pr-3 text-xs text-[#0B1E3D] placeholder-[#94A3B8]"
               />
             </div>
-          )}
+          ) : null}
         </div>
 
-        {/* Orders Table (Desktop) + Clean Cards (Mobile) */}
-        {tab !== 'STOCK' ? (
+        {/* Orders Table / Products CRUD / Stock Grid */}
+        {tab === 'PRODUCTS' ? (
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {products.map((prod) => {
+              const qty = typeof stock[prod.id] === 'number' ? stock[prod.id] : 0
+              const disc =
+                prod.originalPrice > prod.price
+                  ? Math.round(((prod.originalPrice - prod.price) / prod.originalPrice) * 100)
+                  : 0
+              return (
+                <div
+                  key={prod.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-[#E6EAF0] bg-white p-4"
+                >
+                  <div className="flex items-start gap-3">
+                    <span className="h-10 w-10 shrink-0 overflow-hidden rounded-xl">
+                      <ServiceLogo productId={prod.id} className="h-10 w-10" />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-1.5">
+                        <p className="truncate text-xs font-extrabold text-[#0B1E3D]">{prod.name}</p>
+                        {disc > 0 && (
+                          <span className="shrink-0 rounded-full bg-[#E0F2FE] px-1.5 py-0.5 text-[10px] font-extrabold text-[#0369A1]">
+                            -{disc}%
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-[11px] text-[#64748B]">
+                        {prod.category} · {prod.accessType} · {prod.durationLabel}
+                      </p>
+                      <div className="mt-1 flex items-baseline gap-1.5">
+                        <span className="font-mono-num text-sm font-extrabold text-[#0F3D91]">
+                          {formatRupiah(prod.price)}
+                        </span>
+                        {prod.originalPrice > prod.price && (
+                          <span className="font-mono-num text-[11px] text-[#94A3B8] line-through">
+                            {formatRupiah(prod.originalPrice)}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between border-t border-[#EEF2F6] pt-2.5 text-[11px]">
+                    <span className="font-semibold text-[#52637A]">
+                      Stok: <strong className="font-mono-num text-[#0B1E3D]">{qty}</strong>
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditProduct(prod)}
+                        className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#DCE8F8] bg-[#F8FAFC] px-2.5 font-bold text-[#0F3D91] hover:bg-[#EAF3FD]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        disabled={stockBusyId === prod.id}
+                        onClick={() => void handleDeleteProduct(prod)}
+                        aria-label={`Hapus ${prod.name}`}
+                        className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-40"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        ) : tab !== 'STOCK' ? (
           visibleOrders.length === 0 ? (
             <div className="rounded-2xl border border-[#E6EAF0] bg-white px-5 py-12 text-center">
               <Clock className="mx-auto h-7 w-7 text-[#94A3B8]" aria-hidden="true" />
@@ -580,14 +851,22 @@ export default function AdminDashboardPage() {
                             <div className="inline-flex items-center justify-end gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setInspectedOrder(order)
-                                  setModalNote(order.adminNote || '')
-                                }}
+                                onClick={() => openOrderModal(order)}
                                 className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#DCE8F8] bg-white px-2.5 text-[11px] font-bold text-[#0F3D91] hover:bg-[#EFF6FF]"
                               >
                                 <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                                 Detail
+                              </button>
+
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void handleDeleteOrder(order.orderRef)}
+                                aria-label={`Hapus #${order.orderRef}`}
+                                title="Hapus Order"
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                               </button>
 
                               {isPending && (
@@ -675,10 +954,7 @@ export default function AdminDashboardPage() {
                       <div className="flex items-center gap-2 pt-1">
                         <button
                           type="button"
-                          onClick={() => {
-                            setInspectedOrder(order)
-                            setModalNote(order.adminNote || '')
-                          }}
+                          onClick={() => openOrderModal(order)}
                           className="inline-flex h-9 flex-1 items-center justify-center gap-1 rounded-lg border border-[#DCE8F8] bg-[#F8FAFC] text-xs font-bold text-[#0F3D91]"
                         >
                           <Eye className="h-3.5 w-3.5" aria-hidden="true" />
@@ -714,7 +990,7 @@ export default function AdminDashboardPage() {
         ) : (
           /* Compact Stock Grid */
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
-            {SUBSCRIPTIONS.map((prod) => {
+            {products.map((prod) => {
               const qty = typeof stock[prod.id] === 'number' ? stock[prod.id] : 0
               const busy = stockBusyId === prod.id
               return (
@@ -868,51 +1144,295 @@ export default function AdminDashboardPage() {
                 </p>
               )}
 
-              {/* Action Controls inside Detail Modal */}
-              {inspectedOrder.status === 'PENDING_ADMIN' ? (
-                <div className="space-y-2.5 pt-1">
+              {/* Edit Order Info (CRUD Update + Delete) */}
+              <div className="space-y-2 rounded-xl border border-[#E6EAF0] bg-[#F8FAFC] p-3.5">
+                <p className="text-[11px] font-extrabold uppercase tracking-wider text-[#52637A]">
+                  Edit Data &amp; Catatan Pesanan
+                </p>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   <input
                     type="text"
-                    value={modalNote}
-                    onChange={(e) => setModalNote(e.target.value)}
-                    placeholder="Catatan untuk pembeli atau alasan tolak (opsional)"
-                    className="h-10 w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3 text-xs text-[#0B1E3D]"
+                    value={editOrderName}
+                    onChange={(e) => setEditOrderName(e.target.value)}
+                    placeholder="Nama pembeli"
+                    className="h-9 rounded-lg border border-[#DCE8F8] bg-white px-2.5 text-xs text-[#0B1E3D]"
                   />
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      disabled={actionBusyRef === inspectedOrder.orderRef}
-                      onClick={() =>
-                        void handleOrderDecision(inspectedOrder.orderRef, 'APPROVE', modalNote)
-                      }
-                      className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0F3D91] text-xs font-extrabold text-white hover:bg-[#092966] disabled:opacity-50"
-                    >
-                      <Check className="h-4 w-4" aria-hidden="true" />
-                      Konfirmasi Pembayaran
-                    </button>
-                    <button
-                      type="button"
-                      disabled={actionBusyRef === inspectedOrder.orderRef}
-                      onClick={() =>
-                        void handleOrderDecision(inspectedOrder.orderRef, 'REJECT', modalNote)
-                      }
-                      className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
-                    >
-                      <X className="h-4 w-4" aria-hidden="true" />
-                      Tolak (Masuk Saldo)
-                    </button>
-                  </div>
+                  <input
+                    type="text"
+                    value={editOrderPhone}
+                    onChange={(e) => setEditOrderPhone(e.target.value)}
+                    placeholder="Nomor telepon"
+                    className="h-9 rounded-lg border border-[#DCE8F8] bg-white px-2.5 text-xs text-[#0B1E3D]"
+                  />
                 </div>
-              ) : (
-                inspectedOrder.adminNote && (
-                  <p className="rounded-xl bg-[#F8FAFC] px-3.5 py-2.5 text-xs text-[#475569]">
-                    Catatan Admin:{' '}
-                    <span className="font-semibold text-[#0B1E3D]">{inspectedOrder.adminNote}</span>
-                  </p>
-                )
+                <input
+                  type="email"
+                  value={editOrderEmail}
+                  onChange={(e) => setEditOrderEmail(e.target.value)}
+                  placeholder="Email aktivasi (opsional)"
+                  className="h-9 w-full rounded-lg border border-[#DCE8F8] bg-white px-2.5 text-xs text-[#0B1E3D]"
+                />
+                <input
+                  type="text"
+                  value={modalNote}
+                  onChange={(e) => setModalNote(e.target.value)}
+                  placeholder="Catatan admin untuk pembeli atau alasan tolak"
+                  className="h-9 w-full rounded-lg border border-[#DCE8F8] bg-white px-2.5 text-xs text-[#0B1E3D]"
+                />
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={actionBusyRef === inspectedOrder.orderRef}
+                    onClick={() => void handleSaveOrderEdit()}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#C5DCF7] bg-white px-3 text-xs font-bold text-[#0F3D91] hover:bg-[#EAF3FD] disabled:opacity-50"
+                  >
+                    <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                    Simpan Perubahan
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actionBusyRef === inspectedOrder.orderRef}
+                    onClick={() => void handleDeleteOrder(inspectedOrder.orderRef)}
+                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-50"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    Hapus Order
+                  </button>
+                </div>
+              </div>
+
+              {/* Action Controls inside Detail Modal */}
+              {inspectedOrder.status === 'PENDING_ADMIN' && (
+                <div className="flex items-center gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={actionBusyRef === inspectedOrder.orderRef}
+                    onClick={() =>
+                      void handleOrderDecision(inspectedOrder.orderRef, 'APPROVE', modalNote)
+                    }
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#0F3D91] text-xs font-extrabold text-white hover:bg-[#092966] disabled:opacity-50"
+                  >
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    Konfirmasi Pembayaran
+                  </button>
+                  <button
+                    type="button"
+                    disabled={actionBusyRef === inspectedOrder.orderRef}
+                    onClick={() =>
+                      void handleOrderDecision(inspectedOrder.orderRef, 'REJECT', modalNote)
+                    }
+                    className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-amber-300 bg-amber-50 text-xs font-bold text-amber-900 hover:bg-amber-100 disabled:opacity-50"
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                    Tolak (Masuk Saldo)
+                  </button>
+                </div>
               )}
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Create / Edit Product CRUD Modal */}
+      {productModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setProductModalOpen(false)}
+          className="fixed inset-0 z-50 flex items-end justify-center bg-[#081A38]/70 p-0 backdrop-blur-xs sm:items-center sm:p-4"
+        >
+          <form
+            onSubmit={(e) => void handleSaveProduct(e)}
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:max-w-lg sm:rounded-2xl sm:p-6"
+          >
+            <div className="flex items-center justify-between border-b border-[#EEF2F6] pb-3">
+              <h2 className="text-base font-extrabold text-[#0B1E3D]">
+                {productForm.id ? 'Edit Produk' : 'Tambah Produk Baru'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setProductModalOpen(false)}
+                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F1F5F9] text-[#0B1E3D]"
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+
+            <div className="mt-4 space-y-3 text-xs">
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1 block font-bold text-[#0B1E3D]">Nama Produk</label>
+                  <input
+                    type="text"
+                    required
+                    value={productForm.name}
+                    onChange={(e) => setProductForm((f) => ({ ...f, name: e.target.value }))}
+                    placeholder="Contoh: Claude Pro"
+                    className="h-10 w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3 text-xs text-[#0B1E3D]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-[#0B1E3D]">Subjudul Singkat</label>
+                  <input
+                    type="text"
+                    value={productForm.shortLabel}
+                    onChange={(e) => setProductForm((f) => ({ ...f, shortLabel: e.target.value }))}
+                    placeholder="Contoh: Akses Opus & Sonnet"
+                    className="h-10 w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3 text-xs text-[#0B1E3D]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-bold text-[#0B1E3D]">Kategori</label>
+                  <select
+                    value={productForm.category}
+                    onChange={(e) =>
+                      setProductForm((f) => ({
+                        ...f,
+                        category: e.target.value as SubscriptionCategory,
+                      }))
+                    }
+                    className="h-10 w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-2.5 text-xs text-[#0B1E3D]"
+                  >
+                    <option value="AI Tools">AI Tools</option>
+                    <option value="Design & Creative">Design &amp; Creative</option>
+                    <option value="Entertainment">Entertainment</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-[#0B1E3D]">Akses</label>
+                  <select
+                    value={productForm.accessType}
+                    onChange={(e) =>
+                      setProductForm((f) => ({
+                        ...f,
+                        accessType: e.target.value as PlanAccessType,
+                      }))
+                    }
+                    className="h-10 w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-2.5 text-xs text-[#0B1E3D]"
+                  >
+                    <option value="Private">Private</option>
+                    <option value="Shared">Shared</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-[#0B1E3D]">Durasi</label>
+                  <input
+                    type="text"
+                    value={productForm.durationLabel}
+                    onChange={(e) =>
+                      setProductForm((f) => ({ ...f, durationLabel: e.target.value }))
+                    }
+                    placeholder="1 Bulan"
+                    className="h-10 w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3 text-xs text-[#0B1E3D]"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="mb-1 block font-bold text-[#0B1E3D]">Harga Jual (Rp)</label>
+                  <input
+                    type="number"
+                    required
+                    min={1000}
+                    value={productForm.price}
+                    onChange={(e) => setProductForm((f) => ({ ...f, price: e.target.value }))}
+                    className="h-10 w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3 text-xs text-[#0B1E3D]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-[#0B1E3D]">Harga Coret (Rp)</label>
+                  <input
+                    type="number"
+                    min={1000}
+                    value={productForm.originalPrice}
+                    onChange={(e) =>
+                      setProductForm((f) => ({ ...f, originalPrice: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3 text-xs text-[#0B1E3D]"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block font-bold text-[#0B1E3D]">Stok</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={productForm.initialStock}
+                    onChange={(e) =>
+                      setProductForm((f) => ({ ...f, initialStock: e.target.value }))
+                    }
+                    className="h-10 w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3 text-xs text-[#0B1E3D]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block font-bold text-[#0B1E3D]">Deskripsi</label>
+                <textarea
+                  rows={2}
+                  value={productForm.description}
+                  onChange={(e) => setProductForm((f) => ({ ...f, description: e.target.value }))}
+                  className="w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] p-2.5 text-xs text-[#0B1E3D]"
+                />
+              </div>
+
+              <div>
+                <label className="mb-1 block font-bold text-[#0B1E3D]">
+                  Keunggulan (1 baris = 1 poin)
+                </label>
+                <textarea
+                  rows={3}
+                  value={productForm.highlightsText}
+                  onChange={(e) =>
+                    setProductForm((f) => ({ ...f, highlightsText: e.target.value }))
+                  }
+                  className="w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] p-2.5 text-xs text-[#0B1E3D]"
+                />
+              </div>
+
+              <div className="flex items-center gap-4 pt-1">
+                <label className="flex items-center gap-1.5 font-semibold text-[#0B1E3D]">
+                  <input
+                    type="checkbox"
+                    checked={productForm.featured}
+                    onChange={(e) => setProductForm((f) => ({ ...f, featured: e.target.checked }))}
+                  />
+                  Tampil di Pilihan
+                </label>
+                <label className="flex items-center gap-1.5 font-semibold text-[#0B1E3D]">
+                  <input
+                    type="checkbox"
+                    checked={productForm.bestSeller}
+                    onChange={(e) =>
+                      setProductForm((f) => ({ ...f, bestSeller: e.target.checked }))
+                    }
+                  />
+                  Tampil di Terlaris
+                </label>
+              </div>
+            </div>
+
+            <div className="mt-5 flex items-center justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setProductModalOpen(false)}
+                className="h-10 rounded-full border border-[#DCE8F8] bg-white px-4 text-xs font-bold text-[#435D80]"
+              >
+                Batal
+              </button>
+              <button
+                type="submit"
+                disabled={savingProduct}
+                className="h-10 rounded-full bg-[#0F3D91] px-6 text-xs font-extrabold text-white hover:bg-[#092966] disabled:opacity-50"
+              >
+                {savingProduct ? 'Menyimpan...' : productForm.id ? 'Simpan Perubahan' : 'Tambah Produk'}
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>
