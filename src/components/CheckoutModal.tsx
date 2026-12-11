@@ -4,8 +4,12 @@ import React, { useEffect, useRef, useState } from 'react'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   AlertTriangle,
+  ArrowUpRight,
   Check,
   CheckCircle2,
+  ChevronLeft,
+  ClipboardList,
+  Clock,
   Coins,
   Copy,
   Download,
@@ -16,6 +20,7 @@ import {
   QrCode,
   Trash2,
   Upload,
+  UserCog,
   UserPlus,
   Wallet,
   X,
@@ -36,9 +41,10 @@ import {
 type AccountSetupMode = 'OWN_EMAIL' | 'MANAGED_ACCOUNT'
 type PaymentMethod = 'QRIS' | 'CRYPTO' | 'BALANCE'
 type CheckoutStage =
-  | 'FORM'
-  | 'PAY'
-  | 'UPLOAD_PROOF'
+  | 'STEP_EMAIL'
+  | 'STEP_ACTIVATION'
+  | 'STEP_SUMMARY'
+  | 'STEP_PAY'
   | 'CHECKING_STOCK'
   | 'SUCCESS'
   | 'FAILED_TO_WALLET'
@@ -63,11 +69,14 @@ export const CheckoutModal: React.FC = () => {
   const {
     locale,
     cart,
+    subtotal,
     grandTotal,
     discountAmount,
     promoCode,
+    applyPromoCode,
     checkoutOpen,
     setCheckoutOpen,
+    setCartDrawerOpen,
     addToCart,
     clearCart,
     stockMap,
@@ -80,16 +89,19 @@ export const CheckoutModal: React.FC = () => {
 
   const isEn = locale === 'en'
 
-  const [accountMode, setAccountMode] = useState<AccountSetupMode>('OWN_EMAIL')
+  const [accountMode, setAccountMode] = useState<AccountSetupMode>('MANAGED_ACCOUNT')
   const [customerName, setCustomerName] = useState('')
   const [customerEmail, setCustomerEmail] = useState('')
   const [customerWhatsapp, setCustomerWhatsapp] = useState('')
   const [preferredNote, setPreferredNote] = useState('')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('QRIS')
+  const [couponInput, setCouponInput] = useState('')
+  const [couponFeedback, setCouponFeedback] = useState<{ ok: boolean; message: string } | null>(null)
+  const [showProofUpload, setShowProofUpload] = useState(false)
 
   const [formError, setFormError] = useState('')
   const [stockCheckError, setStockCheckError] = useState('')
-  const [stage, setStage] = useState<CheckoutStage>('FORM')
+  const [stage, setStage] = useState<CheckoutStage>('STEP_EMAIL')
   const [checkStep, setCheckStep] = useState<1 | 2 | 3>(1)
   const [elapsedSeconds, setElapsedSeconds] = useState(0)
   const [orderRef, setOrderRef] = useState('')
@@ -196,12 +208,15 @@ export const CheckoutModal: React.FC = () => {
     pollCancelledRef.current = true
     setCheckoutOpen(false)
     if (stage === 'SUCCESS' || stage === 'FAILED_TO_WALLET') {
-      setStage('FORM')
+      setStage('STEP_EMAIL')
       setCustomerName('')
       setCustomerEmail('')
       setCustomerWhatsapp('')
       setPreferredNote('')
       setProofRefNote('')
+      setCouponInput('')
+      setCouponFeedback(null)
+      setShowProofUpload(false)
       clearProofSelection()
       setVerificationResult(null)
       setPaidTotalSnapshot(0)
@@ -241,9 +256,11 @@ export const CheckoutModal: React.FC = () => {
     formData.append('orderRef', activeOrderRef)
     formData.append('paymentMethod', activeMethod)
     formData.append('cryptoNetwork', CRYPTO_INFO.code)
-    formData.append('customerName', customerName.trim())
+    const resolvedName =
+      customerName.trim() || customerEmail.trim().split('@')[0] || 'Pembeli'
+    formData.append('customerName', resolvedName)
     if (customerEmail.trim()) formData.append('customerEmail', customerEmail.trim())
-    formData.append('customerWhatsapp', customerWhatsapp.trim())
+    formData.append('customerWhatsapp', customerWhatsapp.trim() || '-')
     formData.append('accountMode', accountMode)
     if (preferredNote.trim()) formData.append('preferredNote', preferredNote.trim())
     formData.append('totalAmount', String(activeTotal))
@@ -449,55 +466,46 @@ export const CheckoutModal: React.FC = () => {
     }
   }
 
-  const handleProceedPayment = (e: React.FormEvent) => {
+  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim())
+
+  const handleNextFromEmail = (e: React.FormEvent) => {
     e.preventDefault()
     if (cart.length === 0) {
       setFormError(isEn ? 'Your cart is empty.' : 'Keranjang masih kosong.')
       return
     }
-    if (customerName.trim().length < 2) {
-      setFormError(isEn ? 'Please enter your full name.' : 'Masukkan nama lengkap terlebih dahulu.')
-      return
-    }
-    if (accountMode === 'OWN_EMAIL') {
-      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customerEmail.trim())) {
-        setFormError(
-          isEn
-            ? 'Please enter a valid personal email for plan activation.'
-            : 'Masukkan alamat email pribadi yang valid untuk aktivasi paket.',
-        )
-        return
-      }
-    }
-    if (customerWhatsapp.trim().replace(/\D/g, '').length < 9) {
+    if (!isEmailValid) {
       setFormError(
         isEn
-          ? 'Please enter an active phone number (at least 9 digits).'
-          : 'Masukkan nomor telepon aktif minimal 9 digit untuk pengiriman akses.',
+          ? 'Please enter a valid delivery email address to continue.'
+          : 'Isi email pengiriman yang valid untuk lanjut.',
       )
       return
     }
-    if (paymentMethod === 'BALANCE' && walletBalance < grandTotal) {
-      setFormError(
-        isEn
-          ? 'Your CoreBit Balance is not enough for this order.'
-          : 'Saldo CoreBit tidak mencukupi untuk total pesanan ini.',
-      )
-      return
+    if (!customerName.trim()) {
+      setCustomerName(customerEmail.trim().split('@')[0] || 'Pembeli')
     }
-
-    const nextOrderRef = `CB-${Date.now().toString().slice(-6)}`
     setFormError('')
-    setStockCheckError('')
+    setStage('STEP_ACTIVATION')
+  }
+
+  const handleNextFromSummary = () => {
+    if (cart.length === 0) {
+      setFormError(isEn ? 'Your cart is empty.' : 'Keranjang masih kosong.')
+      return
+    }
+    const nextOrderRef = orderRef || `CB-${Date.now().toString().slice(-6)}`
     setOrderRef(nextOrderRef)
     setPaidTotalSnapshot(grandTotal)
+    setFormError('')
+    setStockCheckError('')
+    setShowProofUpload(false)
+    setStage('STEP_PAY')
+  }
 
-    if (paymentMethod === 'BALANCE') {
-      void runStockAndSellerVerification(nextOrderRef, grandTotal, 'BALANCE', null)
-      return
-    }
-
-    setStage('PAY')
+  const handleApplyCoupon = () => {
+    const res = applyPromoCode(couponInput)
+    setCouponFeedback(res)
   }
 
   const cryptoInfo = CRYPTO_INFO
@@ -537,7 +545,7 @@ export const CheckoutModal: React.FC = () => {
     setFormError('')
     setStockCheckError('')
     setPaymentMethod(postRefundBalance >= alt.price ? 'BALANCE' : isEn ? 'CRYPTO' : 'QRIS')
-    setStage('FORM')
+    setStage('STEP_EMAIL')
   }
 
   const handleCopyText = async (text: string, which: 'addr' | 'nominal' | 'receipt') => {
@@ -558,8 +566,8 @@ export const CheckoutModal: React.FC = () => {
     }
   }
 
-  const handleSubmitProofAndCheckStock = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSubmitProofAndCheckStock = async (e?: React.FormEvent) => {
+    e?.preventDefault()
     if (cart.length === 0) {
       setStockCheckError(
         isEn
@@ -568,16 +576,33 @@ export const CheckoutModal: React.FC = () => {
       )
       return
     }
+    const activeRef = orderRef || `CB-${Date.now().toString().slice(-6)}`
+    if (!orderRef) setOrderRef(activeRef)
+
+    if (paymentMethod === 'BALANCE') {
+      if (walletBalance < grandTotal) {
+        setStockCheckError(
+          isEn
+            ? 'Your CoreBit Balance is not enough for this order.'
+            : 'Saldo CoreBit tidak mencukupi untuk total pesanan ini.',
+        )
+        return
+      }
+      await runStockAndSellerVerification(activeRef, grandTotal, 'BALANCE', null)
+      return
+    }
+
     if (!proofFile) {
+      setShowProofUpload(true)
       setStockCheckError(
         isEn
           ? 'Please upload a payment proof screenshot first.'
-          : 'Unggah screenshot bukti pembayaran terlebih dahulu sebelum cek stok.',
+          : 'Unggah screenshot bukti pembayaran terlebih dahulu sebelum konfirmasi.',
       )
       return
     }
     await runStockAndSellerVerification(
-      orderRef,
+      activeRef,
       paidTotalSnapshot || grandTotal,
       paymentMethod,
       proofFile,
@@ -647,8 +672,13 @@ export const CheckoutModal: React.FC = () => {
             exit={{ opacity: 0, scale: 0.96, y: 20 }}
             transition={{ duration: 0.2 }}
             onClick={(e) => e.stopPropagation()}
-            className={`relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl bg-white p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-3xl sm:p-7 ${
-              stage === 'PAY' || stage === 'UPLOAD_PROOF' ? 'sm:max-w-[440px]' : 'sm:max-w-xl'
+            className={`relative max-h-[92dvh] w-full overflow-y-auto rounded-t-3xl p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-2xl sm:rounded-[28px] sm:p-7 ${
+              stage === 'STEP_EMAIL' ||
+              stage === 'STEP_ACTIVATION' ||
+              stage === 'STEP_SUMMARY' ||
+              stage === 'STEP_PAY'
+                ? 'bg-[#F2F6FC] sm:max-w-2xl'
+                : 'bg-white sm:max-w-xl'
             }`}
           >
             {stage !== 'CHECKING_STOCK' && (
@@ -656,481 +686,653 @@ export const CheckoutModal: React.FC = () => {
                 type="button"
                 onClick={handleClose}
                 aria-label={isEn ? 'Close checkout' : 'Tutup halaman checkout'}
-                className="absolute right-4 top-4 flex h-11 w-11 items-center justify-center rounded-full bg-[#F3F8FE] text-[#0B1E3D] hover:bg-[#E0F2FE]"
+                className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full border border-[#DCE8F8] bg-white text-[#0B1E3D] transition-colors hover:bg-[#EAF3FD]"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
             )}
 
-            {stage === 'FORM' && (
-              <form onSubmit={handleProceedPayment} className="space-y-4">
-                <div className="pr-10">
-                  <h2 id="checkout-title" className="text-xl font-extrabold text-[#0B1E3D]">
-                    {isEn ? 'Order Checkout' : 'Checkout Pesanan'}
-                  </h2>
-                </div>
-
-                {/* Order Summary Box */}
-                <div className="rounded-2xl border border-[#DCE8F8] bg-[#F3F8FE] p-4">
-                  <div className="space-y-1.5 text-xs">
-                    {cart.map((item) => (
-                      <div
-                        key={`${item.productId}-${item.durationLabel}`}
-                        className="flex items-center justify-between gap-2 text-[#1E3A5F]"
+            {/* Shared Editorial Header + 4-Step Stepper for Steps 1–4 */}
+            {(stage === 'STEP_EMAIL' ||
+              stage === 'STEP_ACTIVATION' ||
+              stage === 'STEP_SUMMARY' ||
+              stage === 'STEP_PAY') && (() => {
+              const currentStepNum =
+                stage === 'STEP_EMAIL'
+                  ? 1
+                  : stage === 'STEP_ACTIVATION'
+                    ? 2
+                    : stage === 'STEP_SUMMARY'
+                      ? 3
+                      : 4
+              const steps = [
+                { num: 1, label: 'Email' },
+                { num: 2, label: isEn ? 'Activation' : 'Aktivasi' },
+                { num: 3, label: isEn ? 'Summary' : 'Ringkasan' },
+                { num: 4, label: isEn ? 'Pay' : 'Bayar' },
+              ]
+              return (
+                <div className="mb-6">
+                  <div className="pr-12">
+                    <p className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.14em] text-[#4B607F] uppercase">
+                      <svg
+                        viewBox="0 0 16 16"
+                        className="h-3.5 w-3.5 shrink-0 text-[#0F3D91]"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        aria-hidden="true"
                       >
-                        <span>
-                          {item.name} ({formatDurationLabel(item.durationLabel, locale)}) x{item.quantity}
-                        </span>
-                        <span className="font-mono-num font-bold">
-                          {formatPrice(item.unitPrice * item.quantity, locale)}
-                        </span>
-                      </div>
-                    ))}
-                    {discountAmount > 0 && (
-                      <div className="flex justify-between text-[#0369A1]">
-                        <span>{isEn ? `Discount (${promoCode})` : `Diskon (${promoCode})`}</span>
-                        <span className="font-mono-num font-bold">
-                          -{formatPrice(discountAmount, locale)}
-                        </span>
-                      </div>
-                    )}
-                    <div className="flex justify-between border-t border-[#C5DCF7] pt-2 text-sm font-extrabold text-[#0F3D91]">
-                      <span>Total</span>
-                      <span className="font-mono-num">
-                        {formatPrice(grandTotal, locale)}
-                        {paymentMethod === 'CRYPTO' && (
-                          <span className="ml-1.5 text-xs font-semibold text-[#435D80]">
-                            (~{usdtAmount} USDT)
-                          </span>
-                        )}
-                      </span>
+                        <path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" />
+                      </svg>
+                      {isEn ? 'COMPLETE ORDER' : 'SELESAIKAN PESANAN'}
+                    </p>
+                    <h2
+                      id="checkout-title"
+                      className="font-display mt-1 text-2xl font-bold tracking-tight text-[#0B1E3D] uppercase sm:text-3xl"
+                    >
+                      CHECKOUT
+                    </h2>
+                  </div>
+
+                  {/* 4-Step Horizontal Stepper */}
+                  <div className="mx-auto mt-5 flex max-w-lg items-start justify-between px-1">
+                    {steps.map((s, idx) => {
+                      const done = currentStepNum > s.num
+                      const active = currentStepNum === s.num
+                      return (
+                        <React.Fragment key={s.num}>
+                          <div className="flex flex-col items-center">
+                            <span
+                              className={`flex h-9 w-9 items-center justify-center rounded-full text-xs font-extrabold transition-all ${
+                                done
+                                  ? 'bg-[#0B1E3D] text-[#38BDF8]'
+                                  : active
+                                    ? 'border-2 border-[#0F3D91] bg-white text-[#0F3D91] ring-4 ring-[#0F3D91]/15'
+                                    : 'border border-[#CFE0F5] bg-white text-[#7D90AC]'
+                              }`}
+                            >
+                              {done ? <Check className="h-4 w-4" aria-hidden="true" /> : s.num}
+                            </span>
+                            <span
+                              className={`mt-1.5 text-[11px] font-semibold ${
+                                active
+                                  ? 'font-bold text-[#0B1E3D]'
+                                  : done
+                                    ? 'text-[#0B1E3D]'
+                                    : 'text-[#7D90AC]'
+                              }`}
+                            >
+                              {s.label}
+                            </span>
+                          </div>
+                          {idx < steps.length - 1 && (
+                            <div
+                              className={`mt-4.5 h-[1.5px] flex-1 mx-1.5 transition-colors ${
+                                currentStepNum > s.num ? 'bg-[#0B1E3D]' : 'bg-[#D5E2F4]'
+                              }`}
+                            />
+                          )}
+                        </React.Fragment>
+                      )
+                    })}
+                  </div>
+                </div>
+              )
+            })()}
+
+            {/* STEP 1: EMAIL PENGIRIMAN */}
+            {stage === 'STEP_EMAIL' && (
+              <form onSubmit={handleNextFromEmail} className="space-y-5">
+                <div className="rounded-[24px] border border-[#0B1E3D]/15 bg-white p-5 shadow-xs sm:p-6">
+                  <div className="flex items-start gap-3.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DCE8F8] bg-[#F2F6FC] text-[#0F3D91]">
+                      <Mail className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-base font-bold tracking-tight text-[#0B1E3D] uppercase">
+                        {isEn ? 'DELIVERY EMAIL' : 'EMAIL PENGIRIMAN'}
+                      </h3>
+                      <p className="mt-0.5 text-xs leading-relaxed text-[#4B607F]">
+                        {isEn
+                          ? 'All accounts, backup codes, 2FA codes, and access links will be sent to this email. Make sure it is valid & active.'
+                          : 'Semua akun, kode cadangan, kode 2FA, dan link akses dikirim ke email ini. Pastikan valid & aktif.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5">
+                    <label
+                      htmlFor="checkout-email-input"
+                      className="mb-1.5 block text-xs font-semibold text-[#0B1E3D]"
+                    >
+                      {isEn ? 'Email address' : 'Alamat email'}
+                    </label>
+                    <div className="relative">
+                      <Mail
+                        className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#7D90AC]"
+                        aria-hidden="true"
+                      />
+                      <input
+                        id="checkout-email-input"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={customerEmail}
+                        onChange={(e) => {
+                          setCustomerEmail(e.target.value)
+                          if (formError) setFormError('')
+                        }}
+                        placeholder={isEn ? 'you@email.com' : 'kamu@email.com'}
+                        className="min-h-[46px] w-full rounded-xl border border-[#0B1E3D]/25 bg-white pl-10 pr-4 text-sm text-[#0B1E3D] placeholder:text-[#8CA0BC] focus:border-[#0F3D91] focus:outline-none focus:ring-2 focus:ring-[#0F3D91]/15"
+                      />
+                    </div>
+                    <p className="mt-2 text-[11px] leading-relaxed text-[#526D91]">
+                      {isEn
+                        ? 'No login required. Your guest session is saved on this device so orders and refund balance stay accessible.'
+                        : 'Tidak perlu login. Sesi tamu aman disimpan di perangkat ini supaya pesanan dan saldo refund tetap bisa dibuka.'}
+                    </p>
+                  </div>
+
+                  <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                      <Clock className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="text-xs">
+                      <p className="font-bold text-[#0B1E3D]">
+                        {isEn ? 'Instant automatic processing' : 'Proses instan otomatis'}
+                      </p>
+                      <p className="mt-0.5 text-[#526D91]">
+                        {isEn
+                          ? 'Your order is confirmed automatically after payment proof is submitted.'
+                          : 'Pesanan langsung dikonfirmasi otomatis begitu bukti pembayaran diunggah.'}
+                      </p>
                     </div>
                   </div>
                 </div>
 
-                {/* Step 1: Account Option */}
-                <div>
-                  <span className="mb-2 block text-xs font-bold text-[#0B1E3D]">
-                    {isEn ? '1. Account Option' : '1. Opsi Akun'}
-                  </span>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => setAccountMode('OWN_EMAIL')}
-                      className={`flex min-h-[68px] items-center gap-3 rounded-2xl border p-3 text-left transition-colors ${
-                        accountMode === 'OWN_EMAIL'
-                          ? 'border-[#0F3D91] bg-[#E8F3FF] text-[#0F3D91]'
-                          : 'border-[#DCE8F8] bg-white text-[#435D80] hover:border-[#7DD3FC]'
-                      }`}
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0F3D91] shadow-xs">
-                        <Mail className="h-4 w-4" aria-hidden="true" />
-                      </span>
-                      <div>
-                        <span className="block text-xs font-extrabold">
-                          {isEn ? 'Use Own Email' : 'Pakai Email Sendiri'}
-                        </span>
-                        <span className="mt-0.5 block text-[11px] leading-snug opacity-80">
-                          {isEn ? 'Activate on your email' : 'Aktivasi ke email pribadimu'}
-                        </span>
-                      </div>
-                    </button>
+                {formError && (
+                  <p role="alert" className="rounded-xl bg-red-50 px-4 py-2.5 text-center text-xs font-semibold text-red-700">
+                    {formError}
+                  </p>
+                )}
 
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCheckoutOpen(false)
+                      setCartDrawerOpen(true)
+                    }}
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-full border border-[#0B1E3D]/30 bg-white px-5 text-xs font-bold text-[#0B1E3D] transition-colors hover:bg-[#EAF3FD]"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    {isEn ? 'Cart' : 'Keranjang'}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!isEmailValid}
+                    className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#0F3D91] pl-6 pr-2.5 text-sm font-bold text-white transition-all hover:bg-[#092966] disabled:cursor-not-allowed disabled:bg-[#0F3D91]/45"
+                  >
+                    <span>{isEn ? 'Continue' : 'Lanjut'}</span>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#38BDF8] text-[#071A38]">
+                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  </button>
+                </div>
+
+                {!isEmailValid && (
+                  <p className="text-center text-[11px] text-[#526D91]">
+                    {isEn
+                      ? 'Enter a valid delivery email to continue.'
+                      : 'Isi email pengiriman yang valid untuk lanjut.'}
+                  </p>
+                )}
+              </form>
+            )}
+
+            {/* STEP 2: METODE AKTIVASI */}
+            {stage === 'STEP_ACTIVATION' && (
+              <div className="space-y-5">
+                <div className="rounded-[24px] border border-[#0B1E3D]/15 bg-white p-5 shadow-xs sm:p-6">
+                  <div className="flex items-start gap-3.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DCE8F8] bg-[#F2F6FC] text-[#0F3D91]">
+                      <UserCog className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-base font-bold tracking-tight text-[#0B1E3D] uppercase">
+                        {isEn ? 'ACTIVATION METHOD' : 'METODE AKTIVASI'}
+                      </h3>
+                      <p className="mt-0.5 text-xs leading-relaxed text-[#4B607F]">
+                        {isEn
+                          ? 'Choose a brand-new account from us, or use your own account for direct upgrade.'
+                          : 'Pilih akun baru dari kami, atau pakai akun milikmu sendiri untuk di-upgrade.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
                     <button
                       type="button"
                       onClick={() => setAccountMode('MANAGED_ACCOUNT')}
-                      className={`flex min-h-[68px] items-center gap-3 rounded-2xl border p-3 text-left transition-colors ${
+                      className={`flex flex-col items-start rounded-2xl border p-4 text-left transition-all ${
                         accountMode === 'MANAGED_ACCOUNT'
-                          ? 'border-[#0F3D91] bg-[#E8F3FF] text-[#0F3D91]'
-                          : 'border-[#DCE8F8] bg-white text-[#435D80] hover:border-[#7DD3FC]'
+                          ? 'border-[#0F3D91] bg-[#F4F8FF] ring-2 ring-[#0F3D91]/15'
+                          : 'border-[#DCE8F8] bg-white hover:border-[#0F3D91]/40'
                       }`}
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0F3D91] shadow-xs">
+                      <span
+                        className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                          accountMode === 'MANAGED_ACCOUNT'
+                            ? 'bg-[#0F3D91] text-white'
+                            : 'border border-[#DCE8F8] bg-[#F2F6FC] text-[#0F3D91]'
+                        }`}
+                      >
                         <UserPlus className="h-4 w-4" aria-hidden="true" />
                       </span>
-                      <div>
-                        <span className="block text-xs font-extrabold">
-                          {isEn ? 'Managed New Account' : 'Dibuatkan Akun Baru'}
-                        </span>
-                        <span className="mt-0.5 block text-[11px] leading-snug opacity-80">
-                          {isEn ? 'Ready login sent to phone' : 'Akun siap pakai dikirim ke telepon'}
-                        </span>
-                      </div>
+                      <span className="mt-3 text-sm font-bold text-[#0B1E3D]">
+                        {isEn ? 'Create a new account' : 'Buatkan akun baru'}
+                      </span>
+                      <span className="mt-1 text-xs leading-relaxed text-[#4B607F]">
+                        {isEn
+                          ? 'We prepare a fresh private account and send it to your email.'
+                          : 'Kami siapkan akun baru & kirim ke email kamu.'}
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setAccountMode('OWN_EMAIL')}
+                      className={`flex flex-col items-start rounded-2xl border p-4 text-left transition-all ${
+                        accountMode === 'OWN_EMAIL'
+                          ? 'border-[#0F3D91] bg-[#F4F8FF] ring-2 ring-[#0F3D91]/15'
+                          : 'border-[#DCE8F8] bg-white hover:border-[#0F3D91]/40'
+                      }`}
+                    >
+                      <span
+                        className={`flex h-9 w-9 items-center justify-center rounded-xl ${
+                          accountMode === 'OWN_EMAIL'
+                            ? 'bg-[#0F3D91] text-white'
+                            : 'border border-[#DCE8F8] bg-[#F2F6FC] text-[#0F3D91]'
+                        }`}
+                      >
+                        <UserCog className="h-4 w-4" aria-hidden="true" />
+                      </span>
+                      <span className="mt-3 text-sm font-bold text-[#0B1E3D]">
+                        {isEn ? 'Use my own account' : 'Pakai akun saya sendiri'}
+                      </span>
+                      <span className="mt-1 text-xs leading-relaxed text-[#4B607F]">
+                        {isEn
+                          ? 'Submit your account details for direct plan upgrade.'
+                          : 'Kirim data akunmu untuk di-upgrade langsung.'}
+                      </span>
                     </button>
                   </div>
-                </div>
 
-                {/* Buyer Fields */}
-                <div className="space-y-3">
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="buyer-name" className="mb-1 block text-xs font-bold text-[#0B1E3D]">
-                        {isEn ? 'Full Name' : 'Nama Lengkap'}
+                  {accountMode === 'OWN_EMAIL' && (
+                    <div className="mt-4">
+                      <label
+                        htmlFor="checkout-own-account-note"
+                        className="mb-1.5 block text-xs font-semibold text-[#0B1E3D]"
+                      >
+                        {isEn
+                          ? 'Account email / notes for upgrade (optional)'
+                          : 'Email akun yang di-upgrade / catatan (opsional)'}
                       </label>
                       <input
-                        id="buyer-name"
-                        type="text"
-                        required
-                        value={customerName}
-                        onChange={(e) => setCustomerName(e.target.value)}
-                        placeholder={isEn ? 'Your name' : 'Nama kamu'}
-                        className="min-h-[44px] w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3.5 text-sm text-[#0B1E3D]"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="buyer-wa" className="mb-1 block text-xs font-bold text-[#0B1E3D]">
-                        {isEn ? 'Phone Number' : 'Nomor Telepon'}
-                      </label>
-                      <input
-                        id="buyer-wa"
-                        type="tel"
-                        required
-                        value={customerWhatsapp}
-                        onChange={(e) => setCustomerWhatsapp(e.target.value)}
-                        placeholder={isEn ? '+1 / +62 xxxxxxxxxx' : '08xxxxxxxxxx'}
-                        className="min-h-[44px] w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3.5 text-sm text-[#0B1E3D]"
-                      />
-                    </div>
-                  </div>
-
-                  {accountMode === 'OWN_EMAIL' ? (
-                    <div>
-                      <label htmlFor="buyer-email" className="mb-1 block text-xs font-bold text-[#0B1E3D]">
-                        {isEn ? 'Activation Email' : 'Email Aktivasi'}
-                      </label>
-                      <input
-                        id="buyer-email"
-                        type="email"
-                        required
-                        value={customerEmail}
-                        onChange={(e) => setCustomerEmail(e.target.value)}
-                        placeholder={isEn ? 'you@gmail.com' : 'emailkamu@gmail.com'}
-                        className="min-h-[44px] w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3.5 text-sm text-[#0B1E3D]"
-                      />
-                    </div>
-                  ) : (
-                    <div>
-                      <label htmlFor="managed-note" className="mb-1 block text-xs font-bold text-[#0B1E3D]">
-                        {isEn ? 'Note (Optional)' : 'Catatan (Opsional)'}
-                      </label>
-                      <input
-                        id="managed-note"
+                        id="checkout-own-account-note"
                         type="text"
                         value={preferredNote}
                         onChange={(e) => setPreferredNote(e.target.value)}
                         placeholder={
                           isEn
-                            ? 'Preferred account name or extra note'
-                            : 'Request nama akun atau catatan lain'
+                            ? `Default uses ${customerEmail}`
+                            : `Kosongkan jika sama dengan ${customerEmail}`
                         }
-                        className="min-h-[44px] w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3.5 text-sm text-[#0B1E3D]"
+                        className="min-h-[44px] w-full rounded-xl border border-[#DCE8F8] bg-[#FAFCFF] px-3.5 text-xs text-[#0B1E3D] placeholder:text-[#8CA0BC] focus:border-[#0F3D91] focus:bg-white focus:outline-none"
                       />
                     </div>
                   )}
                 </div>
 
-                {/* Step 2: Payment Method */}
-                <div>
-                  <span className="mb-2 block text-xs font-bold text-[#0B1E3D]">
-                    {isEn ? '2. Payment Method' : '2. Metode Pembayaran'}
-                  </span>
-                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('QRIS')}
-                      className={`flex min-h-[68px] items-center gap-3 rounded-2xl border p-3 text-left transition-colors ${
-                        paymentMethod === 'QRIS'
-                          ? 'border-[#0F3D91] bg-[#E8F3FF] text-[#0F3D91]'
-                          : 'border-[#DCE8F8] bg-white text-[#435D80] hover:border-[#7DD3FC]'
-                      }`}
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0F3D91] shadow-xs">
-                        <QrCode className="h-4.5 w-4.5" aria-hidden="true" />
-                      </span>
-                      <div>
-                        <span className="block text-sm font-extrabold">QRIS</span>
-                        <span className="block text-[11px] opacity-80">
-                          {isEn ? 'ID e-wallet & bank' : 'E-wallet & m-banking'}
-                        </span>
-                      </div>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('CRYPTO')}
-                      className={`flex min-h-[68px] items-center gap-3 rounded-2xl border p-3 text-left transition-colors ${
-                        paymentMethod === 'CRYPTO'
-                          ? 'border-[#0F3D91] bg-[#E8F3FF] text-[#0F3D91]'
-                          : 'border-[#DCE8F8] bg-white text-[#435D80] hover:border-[#7DD3FC]'
-                      }`}
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0F3D91] shadow-xs">
-                        <Coins className="h-4.5 w-4.5" aria-hidden="true" />
-                      </span>
-                      <div>
-                        <span className="block text-sm font-extrabold">BNB Chain</span>
-                        <span className="block text-[11px] opacity-80">USDT (BEP-20)</span>
-                      </div>
-                    </button>
-                  </div>
-
-                  {walletBalance > 0 && (
-                    <button
-                      type="button"
-                      disabled={walletBalance < grandTotal}
-                      onClick={() => setPaymentMethod('BALANCE')}
-                      className={`mt-2.5 flex min-h-[64px] w-full items-center justify-between gap-3 rounded-2xl border p-3 text-left transition-colors ${
-                        walletBalance < grandTotal
-                          ? 'border-[#E2E8F0] bg-[#F8FAFC] text-[#94A3B8]'
-                          : paymentMethod === 'BALANCE'
-                            ? 'border-[#0F3D91] bg-[#E8F3FF] text-[#0F3D91]'
-                            : 'border-[#DCE8F8] bg-white text-[#435D80] hover:border-[#7DD3FC]'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-[#0F3D91] shadow-xs">
-                          <Wallet className="h-4.5 w-4.5" aria-hidden="true" />
-                        </span>
-                        <div>
-                          <span className="block text-sm font-extrabold">
-                            {isEn ? 'CoreBit Balance' : 'Saldo CoreBit'}
-                          </span>
-                          <span className="block text-[11px] opacity-80">
-                            {walletBalance >= grandTotal
-                              ? isEn
-                                ? 'Pay directly from balance'
-                                : 'Bayar langsung dari saldo'
-                              : isEn
-                                ? 'Insufficient balance'
-                                : 'Saldo belum mencukupi'}
-                          </span>
-                        </div>
-                      </div>
-                      <span className="font-mono-num shrink-0 rounded-lg bg-white px-2.5 py-1 text-xs font-extrabold text-[#0F3D91] shadow-xs">
-                        {formatPrice(walletBalance, locale)}
-                      </span>
-                    </button>
-                  )}
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStage('STEP_EMAIL')}
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-full border border-[#0B1E3D]/30 bg-white px-5 text-xs font-bold text-[#0B1E3D] transition-colors hover:bg-[#EAF3FD]"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    {isEn ? 'Back' : 'Kembali'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setStage('STEP_SUMMARY')}
+                    className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#0F3D91] pl-6 pr-2.5 text-sm font-bold text-white transition-colors hover:bg-[#092966]"
+                  >
+                    <span>{isEn ? 'Continue' : 'Lanjut'}</span>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#38BDF8] text-[#071A38]">
+                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  </button>
                 </div>
-
-                {formError && (
-                  <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
-                    {formError}
-                  </p>
-                )}
-
-                <button
-                  type="submit"
-                  className="min-h-[48px] w-full rounded-full bg-[#0F3D91] text-sm font-extrabold text-white transition-colors hover:bg-[#092966]"
-                >
-                  {paymentMethod === 'BALANCE'
-                    ? isEn
-                      ? `Pay with Balance (${formatPrice(grandTotal, locale)})`
-                      : `Bayar dengan Saldo (${formatPrice(grandTotal, locale)})`
-                    : isEn
-                      ? 'Continue to Payment'
-                      : 'Lanjut ke Pembayaran'}
-                </button>
-              </form>
+              </div>
             )}
 
-            {stage === 'PAY' && (
-              <div className="space-y-4">
-                <div className="pr-10">
-                  <p className="text-xs font-semibold text-[#435D80]">
-                    Order #{orderRef} ·{' '}
-                    {accountMode === 'OWN_EMAIL'
-                      ? isEn
-                        ? 'Own Email'
-                        : 'Email Sendiri'
-                      : isEn
-                        ? 'Managed Account'
-                        : 'Akun Dibuatkan'}
-                  </p>
-                  <h2 id="checkout-title" className="mt-0.5 text-lg font-extrabold text-[#0B1E3D]">
-                    {paymentMethod === 'QRIS'
-                      ? isEn
-                        ? 'Complete QRIS Payment'
-                        : 'Selesaikan Pembayaran QRIS'
-                      : isEn
-                        ? `Pay via ${cryptoInfo.label}`
-                        : `Bayar via ${cryptoInfo.label}`}
-                  </h2>
-                </div>
-
-                {/* Compact 3-step payment progress */}
-                <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#F3F8FE] p-1">
-                  {[
-                    { num: 1, label: isEn ? 'Pay' : 'Bayar', active: true, done: false },
-                    { num: 2, label: isEn ? 'Proof' : 'Bukti', active: false, done: false },
-                    { num: 3, label: isEn ? 'Verify' : 'Verifikasi', active: false, done: false },
-                  ].map((s) => (
-                    <div
-                      key={s.num}
-                      className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-bold ${
-                        s.active
-                          ? 'bg-[#0F3D91] text-white shadow-xs'
-                          : 'text-[#526D91]'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-extrabold ${
-                          s.active ? 'bg-white/20 text-white' : 'bg-[#DCE8F8] text-[#435D80]'
-                        }`}
-                      >
-                        {s.num}
-                      </span>
-                      <span>{s.label}</span>
-                    </div>
-                  ))}
-                </div>
-
-                {paymentMethod === 'QRIS' ? (
-                  <div className="overflow-hidden rounded-2xl border border-[#DCE8F8] bg-white shadow-xs">
-                    <div className="flex items-center justify-between gap-2 border-b border-[#E8F1FC] bg-[#F8FBFF] px-4 py-3">
-                      <div className="min-w-0">
-                        <p className="text-[11px] font-medium text-[#526D91]">
-                          {isEn ? 'Verified Merchant' : 'Merchant Resmi'}
-                        </p>
-                        <p className="truncate text-sm font-extrabold text-[#0B1E3D]">
-                          {MERCHANT_QRIS_NAME}
-                        </p>
-                      </div>
-                      <span className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#E0F2FE] px-2.5 py-1 text-[11px] font-extrabold text-[#0F3D91]">
-                        <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-                        QRIS
-                      </span>
-                    </div>
-
-                    <div className="flex flex-col items-center bg-[#FAFCFF] px-4 py-5 sm:px-6">
-                      <div className="rounded-2xl border border-[#DCE8F8] bg-white p-3 shadow-xs">
-                        <div className="h-48 w-48 overflow-hidden rounded-xl sm:h-52 sm:w-52">
-                          <img
-                            src="/images/qris-corebit.jpg"
-                            alt={`QRIS ${MERCHANT_QRIS_NAME}`}
-                            width={208}
-                            height={208}
-                            className="h-full w-full scale-[1.03] object-contain"
-                          />
-                        </div>
-                      </div>
-                      <p className="mt-3 text-center text-[11px] font-medium text-[#526D91]">
+            {/* STEP 3: RINGKASAN & TOTAL */}
+            {stage === 'STEP_SUMMARY' && (
+              <div className="space-y-5">
+                <div className="rounded-[24px] border border-[#0B1E3D]/15 bg-white p-5 shadow-xs sm:p-6">
+                  <div className="flex items-start gap-3.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DCE8F8] bg-[#F2F6FC] text-[#0F3D91]">
+                      <ClipboardList className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-base font-bold tracking-tight text-[#0B1E3D] uppercase">
+                        {isEn ? 'SUMMARY & TOTAL' : 'RINGKASAN & TOTAL'}
+                      </h3>
+                      <p className="mt-0.5 text-xs leading-relaxed text-[#4B607F]">
                         {isEn
-                          ? 'Scan with GoPay, OVO, DANA, ShopeePay, or mobile banking'
-                          : 'Scan lewat GoPay, OVO, DANA, ShopeePay, atau Mobile Banking'}
+                          ? 'Review your order details, then continue to payment.'
+                          : 'Periksa pesananmu, lalu lanjut ke pembayaran.'}
                       </p>
                     </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E8F1FC] bg-white px-4 py-3.5">
-                      <div>
-                        <p className="text-[11px] font-medium text-[#526D91]">
-                          {isEn ? 'Exact Amount (IDR)' : 'Total Bayar'}
-                        </p>
-                        <p className="font-mono-num text-xl font-extrabold text-[#0F3D91]">
-                          {formatRupiah(grandTotal)}
-                        </p>
-                        {isEn && (
-                          <p className="font-mono-num text-[11px] text-[#526D91]">
-                            ≈ {formatPrice(grandTotal, 'en')}
-                          </p>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => void handleCopyText(String(grandTotal), 'nominal')}
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#C5DCF7] bg-[#F8FBFF] px-3.5 text-xs font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
-                        >
-                          {copiedNominal ? (
-                            <>
-                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                              {isEn ? 'Copied' : 'Tersalin'}
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                              {isEn ? 'Copy' : 'Salin'}
-                            </>
-                          )}
-                        </button>
-                        <a
-                          href="/images/qris-corebit.jpg"
-                          download="QRIS-CoreBit-Store.jpg"
-                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl border border-[#C5DCF7] bg-[#F8FBFF] px-3.5 text-xs font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
-                        >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          {isEn ? 'Save QR' : 'Simpan QR'}
-                        </a>
-                      </div>
-                    </div>
                   </div>
-                ) : (
-                  <div className="overflow-hidden rounded-2xl border border-[#DCE8F8] bg-white shadow-xs">
-                    <div className="flex items-center justify-between gap-2 border-b border-[#E8F1FC] bg-[#F8FBFF] px-4 py-3">
-                      <div className="flex items-center gap-2">
-                        <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#FEF3C7] text-[#B45309]">
-                          <Coins className="h-4 w-4" aria-hidden="true" />
-                        </span>
+
+                  {/* Line Items */}
+                  <div className="mt-5 space-y-2.5 border-b border-[#E6EFFA] pb-4">
+                    {cart.map((item) => (
+                      <div
+                        key={`${item.productId}-${item.durationLabel}`}
+                        className="flex items-start justify-between gap-3"
+                      >
                         <div>
-                          <p className="text-[11px] font-medium text-[#526D91]">
-                            {isEn ? 'Network' : 'Jaringan'}
-                          </p>
-                          <p className="text-xs font-extrabold text-[#0B1E3D]">
-                            BNB Chain (BEP-20)
+                          <p className="text-sm font-bold text-[#0B1E3D]">{item.name}</p>
+                          <p className="text-xs text-[#526D91]">
+                            {formatDurationLabel(item.durationLabel, locale)} · {item.quantity}×
                           </p>
                         </div>
+                        <p className="font-mono-num shrink-0 text-sm font-bold text-[#0B1E3D]">
+                          {formatPrice(item.unitPrice * item.quantity, locale)}
+                        </p>
                       </div>
-                      <span className="inline-flex shrink-0 items-center rounded-lg bg-[#E0F2FE] px-2.5 py-1 text-[11px] font-extrabold text-[#0F3D91]">
-                        USDT · BEP-20
+                    ))}
+                  </div>
+
+                  {/* 3 Info Rows */}
+                  <div className="mt-4 space-y-2">
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E6EFFA] bg-[#F7FAFF] px-3.5 py-2.5 text-xs">
+                      <span className="inline-flex items-center gap-2 text-[#526D91]">
+                        <Mail className="h-3.5 w-3.5 text-[#0F3D91]" aria-hidden="true" />
+                        {isEn ? 'Delivery email' : 'Email pengiriman'}
+                      </span>
+                      <span className="truncate font-semibold text-[#0B1E3D]">{customerEmail}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E6EFFA] bg-[#F7FAFF] px-3.5 py-2.5 text-xs">
+                      <span className="inline-flex items-center gap-2 text-[#526D91]">
+                        <UserCog className="h-3.5 w-3.5 text-[#0F3D91]" aria-hidden="true" />
+                        {isEn ? 'Activation' : 'Aktivasi'}
+                      </span>
+                      <span className="font-semibold text-[#0B1E3D]">
+                        {accountMode === 'MANAGED_ACCOUNT'
+                          ? isEn
+                            ? 'New account'
+                            : 'Akun baru'
+                          : isEn
+                            ? 'Own account'
+                            : 'Akun sendiri'}
                       </span>
                     </div>
+                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E6EFFA] bg-[#F7FAFF] px-3.5 py-2.5 text-xs">
+                      <span className="inline-flex items-center gap-2 text-[#526D91]">
+                        <QrCode className="h-3.5 w-3.5 text-[#0F3D91]" aria-hidden="true" />
+                        {isEn ? 'Payment' : 'Pembayaran'}
+                      </span>
+                      <span className="font-semibold text-[#0B1E3D]">
+                        {paymentMethod === 'QRIS'
+                          ? 'QRIS / E-Wallet / M-Banking'
+                          : paymentMethod === 'CRYPTO'
+                            ? 'Crypto (BNB / USDT)'
+                            : isEn
+                              ? 'CoreBit Balance'
+                              : 'Saldo CoreBit'}
+                      </span>
+                    </div>
+                  </div>
 
-                    <div className="space-y-3.5 p-4 sm:p-5">
-                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E8F1FC] bg-[#F8FBFF] px-3.5 py-3">
-                        <div>
-                          <p className="text-[11px] font-medium text-[#526D91]">
-                            {isEn ? 'Exact Amount to Send' : 'Nominal Transfer'}
-                          </p>
-                          <p className="font-mono-num text-2xl font-extrabold text-[#0F3D91]">
-                            {usdtAmount} USDT
-                          </p>
-                          <p className="text-[11px] text-[#526D91]">
-                            ≈ {formatPrice(grandTotal, locale)}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => void handleCopyText(usdtAmount, 'nominal')}
-                          className="inline-flex min-h-[38px] shrink-0 items-center gap-1.5 rounded-xl border border-[#C5DCF7] bg-white px-3.5 text-xs font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
-                        >
-                          {copiedNominal ? (
-                            <>
-                              <Check className="h-3.5 w-3.5" aria-hidden="true" />
-                              {isEn ? 'Copied' : 'Tersalin'}
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                              {isEn ? 'Copy' : 'Salin'}
-                            </>
-                          )}
-                        </button>
+                  {/* Processing Notice */}
+                  <div className="mt-4 flex items-start gap-3 rounded-2xl border border-amber-200 bg-amber-50/80 px-4 py-3">
+                    <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-100 text-amber-700">
+                      <Clock className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                    <div className="text-xs">
+                      <p className="font-bold text-[#0B1E3D]">
+                        {isEn ? 'Instant automatic verification' : 'Verifikasi otomatis langsung'}
+                      </p>
+                      <p className="mt-0.5 text-[#526D91]">
+                        {isEn
+                          ? 'No admin wait required. Stock is reserved and your receipt is issued immediately.'
+                          : 'Tanpa tunggu konfirmasi admin. Stok langsung diamankan dan detail pesanan terbit otomatis.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Coupon Code Input */}
+                  <div className="mt-4">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value)}
+                        placeholder={isEn ? 'Coupon code' : 'Kode kupon'}
+                        className="min-h-[42px] flex-1 rounded-xl border border-[#0B1E3D]/25 bg-white px-3.5 text-xs text-[#0B1E3D] placeholder:text-[#8CA0BC] focus:border-[#0F3D91] focus:outline-none"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleApplyCoupon}
+                        className="min-h-[42px] rounded-full border border-[#0B1E3D]/30 bg-white px-5 text-xs font-bold text-[#0B1E3D] transition-colors hover:bg-[#EAF3FD]"
+                      >
+                        {isEn ? 'Apply' : 'Pakai'}
+                      </button>
+                    </div>
+                    {couponFeedback ? (
+                      <p
+                        className={`mt-1.5 text-[11px] font-semibold ${
+                          couponFeedback.ok ? 'text-[#0F3D91]' : 'text-red-600'
+                        }`}
+                      >
+                        {couponFeedback.message}
+                      </p>
+                    ) : (
+                      <p className="mt-1 text-[11px] text-[#7D90AC]">
+                        {isEn ? 'Enter a coupon code if you have one' : 'Masukkan kode kupon jika punya'}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Totals Breakdown */}
+                  <div className="mt-4 space-y-2 border-t border-[#E6EFFA] pt-4 text-xs">
+                    <div className="flex items-center justify-between text-[#526D91]">
+                      <span>Subtotal</span>
+                      <span className="font-mono-num font-semibold text-[#0B1E3D]">
+                        {formatPrice(subtotal, locale)}
+                      </span>
+                    </div>
+                    {discountAmount > 0 && (
+                      <div className="flex items-center justify-between text-[#0F3D91]">
+                        <span>{isEn ? `Discount (${promoCode})` : `Diskon (${promoCode})`}</span>
+                        <span className="font-mono-num font-semibold">
+                          -{formatPrice(discountAmount, locale)}
+                        </span>
                       </div>
+                    )}
+                    <div className="flex items-center justify-between text-[#526D91]">
+                      <span>{isEn ? 'Service fee' : 'Biaya layanan'}</span>
+                      <span className="font-semibold text-[#0F3D91]">
+                        {isEn ? 'Free' : 'Gratis'}
+                      </span>
+                    </div>
+                    <div className="flex items-baseline justify-between border-t border-[#E6EFFA] pt-3">
+                      <span className="text-sm font-bold text-[#0B1E3D]">
+                        {isEn ? 'Total Payment' : 'Total Belanja'}
+                      </span>
+                      <span className="font-display font-mono-num text-xl font-bold text-[#0B1E3D] sm:text-2xl">
+                        {formatPrice(grandTotal, locale)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
 
-                      <div>
-                        <p className="text-[11px] font-semibold text-[#526D91]">
-                          {isEn ? 'Destination Wallet Address' : 'Alamat Wallet Tujuan'}
-                        </p>
-                        <div className="mt-1.5 flex items-center justify-between gap-2.5 rounded-xl border border-[#DCE8F8] bg-[#FAFCFF] px-3.5 py-2.5">
-                          <span className="font-mono-num break-all text-xs font-bold leading-relaxed text-[#0B1E3D]">
-                            {cryptoInfo.address}
+                <div className="flex items-center justify-between gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setStage('STEP_ACTIVATION')}
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-full border border-[#0B1E3D]/30 bg-white px-5 text-xs font-bold text-[#0B1E3D] transition-colors hover:bg-[#EAF3FD]"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                    {isEn ? 'Back' : 'Kembali'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleNextFromSummary}
+                    className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#0F3D91] pl-6 pr-2.5 text-sm font-bold text-white transition-colors hover:bg-[#092966]"
+                  >
+                    <span>{isEn ? 'Continue' : 'Lanjut'}</span>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#38BDF8] text-[#071A38]">
+                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* STEP 4: PEMBAYARAN + UNGGAH BUKTI INLINE */}
+            {stage === 'STEP_PAY' && (
+              <form onSubmit={(e) => void handleSubmitProofAndCheckStock(e)} className="space-y-5">
+                <div className="rounded-[24px] border border-[#0B1E3D]/15 bg-white p-5 shadow-xs sm:p-6">
+                  <div className="flex items-start gap-3.5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-[#DCE8F8] bg-[#F2F6FC] text-[#0F3D91]">
+                      <QrCode className="h-5 w-5" aria-hidden="true" />
+                    </span>
+                    <div>
+                      <h3 className="font-display text-base font-bold tracking-tight text-[#0B1E3D] uppercase">
+                        {isEn ? 'PAYMENT' : 'PEMBAYARAN'}
+                      </h3>
+                      <p className="mt-0.5 text-xs leading-relaxed text-[#4B607F]">
+                        {isEn
+                          ? 'Choose a payment method, then attach your receipt or Tx Hash.'
+                          : 'Pilih metode pembayaran, lalu lampirkan bukti / Tx Hash.'}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Method Switcher Tabs */}
+                  <div
+                    className={`mt-4 grid gap-2.5 ${
+                      walletBalance >= grandTotal && grandTotal > 0
+                        ? 'grid-cols-1 sm:grid-cols-3'
+                        : 'grid-cols-1 sm:grid-cols-2'
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentMethod('QRIS')
+                        setStockCheckError('')
+                      }}
+                      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-bold transition-all ${
+                        paymentMethod === 'QRIS'
+                          ? 'border-[#0B1E3D] bg-[#F4F8FF] text-[#0B1E3D] shadow-2xs'
+                          : 'border-[#DCE8F8] bg-white text-[#526D91] hover:border-[#0B1E3D]/40'
+                      }`}
+                    >
+                      <QrCode className="h-4 w-4 text-[#0F3D91]" aria-hidden="true" />
+                      <span>QRIS / E-Wallet / M-Banking</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPaymentMethod('CRYPTO')
+                        setStockCheckError('')
+                      }}
+                      className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-bold transition-all ${
+                        paymentMethod === 'CRYPTO'
+                          ? 'border-[#0B1E3D] bg-[#F4F8FF] text-[#0B1E3D] shadow-2xs'
+                          : 'border-[#DCE8F8] bg-white text-[#526D91] hover:border-[#0B1E3D]/40'
+                      }`}
+                    >
+                      <Coins className="h-4 w-4 text-[#0F3D91]" aria-hidden="true" />
+                      <span>Crypto (BNB / USDT)</span>
+                    </button>
+
+                    {walletBalance >= grandTotal && grandTotal > 0 && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPaymentMethod('BALANCE')
+                          setStockCheckError('')
+                        }}
+                        className={`inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border px-3.5 text-xs font-bold transition-all ${
+                          paymentMethod === 'BALANCE'
+                            ? 'border-[#0B1E3D] bg-[#F4F8FF] text-[#0B1E3D] shadow-2xs'
+                            : 'border-[#DCE8F8] bg-white text-[#526D91] hover:border-[#0B1E3D]/40'
+                        }`}
+                      >
+                        <Wallet className="h-4 w-4 text-[#0F3D91]" aria-hidden="true" />
+                        <span>{isEn ? 'CoreBit Balance' : 'Saldo CoreBit'}</span>
+                      </button>
+                    )}
+                  </div>
+
+                  {/* QRIS Payment Panel */}
+                  {paymentMethod === 'QRIS' && (
+                    <div className="mt-4">
+                      <p className="mb-3 text-xs text-[#526D91]">
+                        {isEn
+                          ? 'Scan the QR code via e-wallet or mobile banking, then upload your payment receipt.'
+                          : 'Scan kode lewat e-wallet / m-banking, lalu unggah bukti transaksi.'}
+                      </p>
+
+                      <div className="rounded-2xl border border-[#0B1E3D]/15 bg-[#F7FAFF] p-5 text-center">
+                        <div className="flex flex-wrap items-center justify-center gap-2">
+                          <span className="font-display text-xs font-bold tracking-wide text-[#0B1E3D] uppercase">
+                            {MERCHANT_QRIS_NAME}
                           </span>
+                          <span className="rounded-full border border-[#0B1E3D]/20 bg-[#7DD3FC] px-2.5 py-0.5 text-[10px] font-extrabold text-[#071A38] uppercase">
+                            QRIS ALL PAYMENT
+                          </span>
+                        </div>
+
+                        <div className="mt-4 inline-block rounded-2xl border border-[#DCE8F8] bg-white p-3 shadow-xs">
+                          <div className="h-48 w-48 overflow-hidden rounded-xl sm:h-52 sm:w-52">
+                            <img
+                              src="/images/qris-corebit.jpg"
+                              alt={`QRIS ${MERCHANT_QRIS_NAME}`}
+                              width={208}
+                              height={208}
+                              className="h-full w-full scale-[1.03] object-contain"
+                            />
+                          </div>
+                        </div>
+
+                        <p className="mt-3 text-[11px] font-medium text-[#526D91]">
+                          {isEn ? 'Total payment (QRIS · IDR)' : 'Total bayar (QRIS · IDR)'}
+                        </p>
+                        <p className="font-display font-mono-num mt-0.5 text-xl font-bold text-[#0B1E3D]">
+                          {formatRupiah(grandTotal)}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[#7D90AC]">
+                          Ref #{orderRef || 'CB'}
+                        </p>
+
+                        <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                           <button
                             type="button"
-                            onClick={() => void handleCopyText(cryptoInfo.address, 'addr')}
-                            className="inline-flex min-h-[36px] shrink-0 items-center gap-1 rounded-lg border border-[#C5DCF7] bg-white px-3 text-xs font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
+                            onClick={() => void handleCopyText(String(grandTotal), 'nominal')}
+                            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#C5DCF7] bg-white px-3.5 text-[11px] font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
                           >
-                            {copiedAddr ? (
+                            {copiedNominal ? (
                               <>
                                 <Check className="h-3.5 w-3.5" aria-hidden="true" />
                                 {isEn ? 'Copied' : 'Tersalin'}
@@ -1138,258 +1340,252 @@ export const CheckoutModal: React.FC = () => {
                             ) : (
                               <>
                                 <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                                {isEn ? 'Copy' : 'Salin'}
+                                {isEn ? 'Copy Amount' : 'Salin Nominal'}
                               </>
                             )}
                           </button>
+                          <a
+                            href="/images/qris-corebit.jpg"
+                            download="QRIS-CoreBit-Store.jpg"
+                            className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-[#C5DCF7] bg-white px-3.5 text-[11px] font-bold text-[#0F3D91] transition-colors hover:bg-[#EAF3FD]"
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            {isEn ? 'Save QR' : 'Simpan QR'}
+                          </a>
                         </div>
                       </div>
 
-                      <div className="flex items-start gap-2 rounded-xl border border-[#FDE68A] bg-[#FFFBEB] px-3 py-2.5 text-[11px] font-medium text-[#92400E]">
-                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                        <span>
-                          {isEn
-                            ? 'Make sure to send USDT via BNB Chain (BEP-20) so verification succeeds.'
-                            : 'Pastikan mengirim USDT melalui jaringan BNB Chain (BEP-20) agar verifikasi berhasil.'}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center gap-2.5 pt-1">
-                  <button
-                    type="button"
-                    onClick={() => setStage('FORM')}
-                    className="min-h-[46px] rounded-full border border-[#DCE8F8] bg-white px-5 text-xs font-bold text-[#435D80] transition-colors hover:bg-[#F3F8FE]"
-                  >
-                    {isEn ? 'Back' : 'Kembali'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setStockCheckError('')
-                      setStage('UPLOAD_PROOF')
-                    }}
-                    className="min-h-[46px] flex-1 whitespace-nowrap rounded-full bg-[#0F3D91] px-5 text-sm font-extrabold text-white transition-colors hover:bg-[#092966]"
-                  >
-                    {isEn ? 'I Have Paid' : 'Saya Sudah Bayar'}
-                  </button>
-                </div>
-              </div>
-            )}
-
-            {stage === 'UPLOAD_PROOF' && (
-              <form onSubmit={(e) => void handleSubmitProofAndCheckStock(e)} className="space-y-4">
-                <div className="pr-10">
-                  <p className="text-xs font-semibold text-[#435D80]">
-                    Order #{orderRef} ·{' '}
-                    {paymentMethod === 'QRIS' ? 'QRIS' : cryptoInfo.label}
-                  </p>
-                  <h2 id="checkout-title" className="mt-0.5 text-lg font-extrabold text-[#0B1E3D]">
-                    {isEn ? 'Upload Payment Proof' : 'Kirim Bukti Pembayaran'}
-                  </h2>
-                </div>
-
-                {/* Compact 3-step payment progress */}
-                <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-[#F3F8FE] p-1">
-                  {[
-                    { num: 1, label: isEn ? 'Pay' : 'Bayar', active: false, done: true },
-                    { num: 2, label: isEn ? 'Proof' : 'Bukti', active: true, done: false },
-                    { num: 3, label: isEn ? 'Verify' : 'Verifikasi', active: false, done: false },
-                  ].map((s) => (
-                    <div
-                      key={s.num}
-                      className={`flex items-center justify-center gap-1.5 rounded-lg px-2 py-1.5 text-[11px] font-bold ${
-                        s.active
-                          ? 'bg-[#0F3D91] text-white shadow-xs'
-                          : s.done
-                            ? 'bg-[#E0F2FE] text-[#0F3D91]'
-                            : 'text-[#526D91]'
-                      }`}
-                    >
-                      <span
-                        className={`flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-extrabold ${
-                          s.active
-                            ? 'bg-white/20 text-white'
-                            : s.done
-                              ? 'bg-[#0F3D91] text-white'
-                              : 'bg-[#DCE8F8] text-[#435D80]'
-                        }`}
-                      >
-                        {s.done ? <Check className="h-2.5 w-2.5" aria-hidden="true" /> : s.num}
-                      </span>
-                      <span>{s.label}</span>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="overflow-hidden rounded-2xl border border-[#DCE8F8] bg-white">
-                  <div className="flex items-center justify-between gap-2 border-b border-[#E8F1FC] bg-[#F8FBFF] px-4 py-3">
-                    <div className="min-w-0">
-                      <p className="text-[11px] font-medium text-[#526D91]">
-                        {paymentMethod === 'QRIS'
-                          ? 'Merchant'
-                          : isEn
-                            ? 'Network'
-                            : 'Jaringan'}
-                      </p>
-                      <p className="truncate text-xs font-extrabold text-[#0B1E3D]">
-                        {paymentMethod === 'QRIS' ? MERCHANT_QRIS_NAME : cryptoInfo.chain}
-                      </p>
-                    </div>
-                    <p className="font-mono-num shrink-0 text-sm font-extrabold text-[#0F3D91]">
-                      {paymentMethod === 'QRIS'
-                        ? formatRupiah(grandTotal)
-                        : `${usdtAmount} USDT`}
-                    </p>
-                  </div>
-
-                  <div className="space-y-3.5 p-4">
-                    <div>
-                      <span className="mb-1.5 block text-xs font-bold text-[#0B1E3D]">
-                        {isEn ? 'Payment Screenshot' : 'Screenshot Bukti Transfer'}
-                      </span>
-                      <input
-                        ref={fileInputRef}
-                        id="payment-proof-input"
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp"
-                        onChange={(e) => handleSelectProofFile(e.target.files?.[0])}
-                        className="sr-only"
-                      />
-
-                      {!proofFile || !proofPreviewUrl ? (
-                        <label
-                          htmlFor="payment-proof-input"
-                          onDragOver={(e) => {
-                            e.preventDefault()
-                            setIsDraggingProof(true)
-                          }}
-                          onDragLeave={() => setIsDraggingProof(false)}
-                          onDrop={(e) => {
-                            e.preventDefault()
-                            setIsDraggingProof(false)
-                            handleSelectProofFile(e.dataTransfer.files?.[0])
-                          }}
-                          className={`flex min-h-[168px] cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
-                            isDraggingProof
-                              ? 'border-[#0F3D91] bg-[#E8F3FF]'
-                              : 'border-[#C5DCF7] bg-[#F8FBFF] hover:border-[#0F3D91] hover:bg-[#EFF6FF]'
-                          }`}
-                        >
-                          <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white text-[#0F3D91] shadow-xs">
-                            <Upload className="h-5 w-5" aria-hidden="true" />
-                          </span>
-                          <span className="mt-3 text-xs font-extrabold text-[#0B1E3D]">
+                      {!showProofUpload && !proofFile && (
+                        <div className="mt-4 text-center">
+                          <button
+                            type="button"
+                            onClick={() => setShowProofUpload(true)}
+                            className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#0F3D91] px-6 text-xs font-bold text-white transition-colors hover:bg-[#092966]"
+                          >
+                            <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                            {isEn ? 'Upload Payment Proof' : 'Cek Pembayaran & Unggah Bukti'}
+                          </button>
+                          <p className="mt-1.5 text-[11px] text-[#526D91]">
                             {isEn
-                              ? 'Choose or drag payment proof image'
-                              : 'Pilih atau seret gambar bukti bayar'}
-                          </span>
-                          <span className="mt-1 text-[11px] text-[#526D91]">
-                            {isEn
-                              ? 'JPG, PNG, or WEBP (max 5 MB)'
-                              : 'Format JPG, PNG, atau WEBP (maks. 5 MB)'}
-                          </span>
-                        </label>
-                      ) : (
-                        <div className="overflow-hidden rounded-2xl border border-[#DCE8F8] bg-[#F8FBFF]">
-                          <div className="flex justify-center bg-white p-3">
-                            <img
-                              src={proofPreviewUrl}
-                              alt={isEn ? 'Payment proof preview' : 'Preview bukti pembayaran'}
-                              className="max-h-44 w-auto rounded-xl object-contain"
-                            />
-                          </div>
-                          <div className="flex items-center justify-between gap-2 border-t border-[#E8F1FC] px-3.5 py-2.5">
-                            <div className="min-w-0">
-                              <p className="truncate text-xs font-bold text-[#0B1E3D]">
-                                {proofFile.name}
-                              </p>
-                              <p className="font-mono-num text-[11px] text-[#526D91]">
-                                {formatFileSize(proofFile.size)}
-                              </p>
-                            </div>
-                            <div className="flex shrink-0 items-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => fileInputRef.current?.click()}
-                                className="inline-flex min-h-[34px] items-center gap-1 rounded-lg border border-[#C5DCF7] bg-white px-2.5 text-[11px] font-bold text-[#0F3D91] hover:bg-[#EAF3FD]"
-                              >
-                                <ImagePlus className="h-3.5 w-3.5" aria-hidden="true" />
-                                {isEn ? 'Change' : 'Ganti'}
-                              </button>
-                              <button
-                                type="button"
-                                onClick={clearProofSelection}
-                                aria-label={isEn ? 'Remove payment proof' : 'Hapus bukti pembayaran'}
-                                className="flex h-[34px] w-[34px] items-center justify-center rounded-lg border border-[#DCE8F8] bg-white text-[#526D91] hover:bg-red-50 hover:text-red-600"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                              </button>
-                            </div>
-                          </div>
+                              ? 'After scanning QRIS, click above to attach your transfer screenshot.'
+                              : 'Setelah scan QRIS, lanjutkan untuk menyiapkan unggahan bukti.'}
+                          </p>
                         </div>
                       )}
                     </div>
+                  )}
 
-                    <div>
-                      <label
-                        htmlFor="proof-ref-note"
-                        className="mb-1 block text-xs font-bold text-[#0B1E3D]"
-                      >
-                        {paymentMethod === 'QRIS'
-                          ? isEn
-                            ? 'Sender Name / Ref No. (Optional)'
-                            : 'Nama Pengirim / No. Referensi (Opsional)'
-                          : isEn
-                            ? 'TX Hash / Transaction Note (Optional)'
-                            : 'TX Hash / Catatan Transaksi (Opsional)'}
-                      </label>
-                      <input
-                        id="proof-ref-note"
-                        type="text"
-                        value={proofRefNote}
-                        onChange={(e) => setProofRefNote(e.target.value)}
-                        placeholder={
-                          paymentMethod === 'QRIS'
-                            ? isEn
-                              ? 'e.g. Alex / DANA'
-                              : 'Contoh: Budi / DANA'
-                            : isEn
-                              ? 'e.g. 0x8f3a... or TXID'
-                              : 'Contoh: 0x8f3a... atau TXID'
-                        }
-                        className="min-h-[42px] w-full rounded-xl border border-[#DCE8F8] bg-[#F8FBFF] px-3.5 text-xs text-[#0B1E3D]"
-                      />
+                  {/* Crypto Payment Panel */}
+                  {paymentMethod === 'CRYPTO' && (
+                    <div className="mt-4 space-y-3 rounded-2xl border border-[#0B1E3D]/15 bg-[#F7FAFF] p-4 sm:p-5">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-xs font-bold text-[#0B1E3D]">BNB Chain (BEP-20)</span>
+                        <span className="rounded-full bg-[#E0F2FE] px-2.5 py-0.5 text-[10px] font-extrabold text-[#0F3D91]">
+                          USDT · BEP-20
+                        </span>
+                      </div>
+
+                      <div className="flex items-center justify-between gap-3 rounded-xl border border-[#DCE8F8] bg-white px-3.5 py-3">
+                        <div>
+                          <p className="text-[11px] text-[#526D91]">
+                            {isEn ? 'Exact amount to send' : 'Nominal transfer'}
+                          </p>
+                          <p className="font-mono-num text-xl font-extrabold text-[#0F3D91]">
+                            {usdtAmount} USDT
+                          </p>
+                          <p className="text-[11px] text-[#7D90AC]">≈ {formatPrice(grandTotal, locale)}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyText(usdtAmount, 'nominal')}
+                          className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full border border-[#C5DCF7] bg-[#F8FBFF] px-3.5 text-xs font-bold text-[#0F3D91] hover:bg-[#EAF3FD]"
+                        >
+                          {copiedNominal ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                          {copiedNominal ? (isEn ? 'Copied' : 'Tersalin') : isEn ? 'Copy' : 'Salin'}
+                        </button>
+                      </div>
+
+                      <div>
+                        <p className="text-[11px] font-semibold text-[#526D91]">
+                          {isEn ? 'Destination Wallet Address' : 'Alamat Wallet Tujuan'}
+                        </p>
+                        <div className="mt-1 flex items-center justify-between gap-2 rounded-xl border border-[#DCE8F8] bg-white px-3.5 py-2.5">
+                          <span className="font-mono-num break-all text-xs font-bold text-[#0B1E3D]">
+                            {cryptoInfo.address}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => void handleCopyText(cryptoInfo.address, 'addr')}
+                            className="inline-flex min-h-[34px] shrink-0 items-center gap-1 rounded-full border border-[#C5DCF7] bg-[#F8FBFF] px-3 text-[11px] font-bold text-[#0F3D91] hover:bg-[#EAF3FD]"
+                          >
+                            {copiedAddr ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                            {copiedAddr ? (isEn ? 'Copied' : 'Tersalin') : isEn ? 'Copy' : 'Salin'}
+                          </button>
+                        </div>
+                      </div>
                     </div>
-                  </div>
+                  )}
+
+                  {/* Balance Payment Panel */}
+                  {paymentMethod === 'BALANCE' && (
+                    <div className="mt-4 rounded-2xl border border-[#0B1E3D]/15 bg-[#F7FAFF] p-5 text-center">
+                      <p className="text-xs font-medium text-[#526D91]">
+                        {isEn ? 'Available CoreBit Balance' : 'Saldo CoreBit Tersedia'}
+                      </p>
+                      <p className="font-display font-mono-num mt-1 text-2xl font-bold text-[#0F3D91]">
+                        {formatPrice(walletBalance, locale)}
+                      </p>
+                      <p className="mt-1 text-xs text-[#526D91]">
+                        {isEn
+                          ? `Will deduct ${formatPrice(grandTotal, locale)} immediately upon confirmation.`
+                          : `Akan memotong ${formatPrice(grandTotal, locale)} langsung saat kamu konfirmasi.`}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Inline Proof Upload Dropzone (for QRIS after clicking button, or always visible for Crypto) */}
+                  {paymentMethod !== 'BALANCE' && (showProofUpload || paymentMethod === 'CRYPTO' || !!proofFile) && (
+                    <div className="mt-4 space-y-3 border-t border-[#E6EFFA] pt-4">
+                      <div>
+                        <span className="mb-1.5 block text-xs font-bold text-[#0B1E3D]">
+                          {isEn ? 'Upload Payment Screenshot' : 'Unggah Screenshot Bukti Pembayaran'}
+                        </span>
+                        <input
+                          ref={fileInputRef}
+                          id="payment-proof-input"
+                          type="file"
+                          accept="image/png,image/jpeg,image/webp"
+                          onChange={(e) => handleSelectProofFile(e.target.files?.[0])}
+                          className="sr-only"
+                        />
+
+                        {!proofFile ? (
+                          <label
+                            htmlFor="payment-proof-input"
+                            onDragOver={(e) => {
+                              e.preventDefault()
+                              setIsDraggingProof(true)
+                            }}
+                            onDragLeave={() => setIsDraggingProof(false)}
+                            onDrop={(e) => {
+                              e.preventDefault()
+                              setIsDraggingProof(false)
+                              handleSelectProofFile(e.dataTransfer.files?.[0])
+                            }}
+                            className={`flex cursor-pointer flex-col items-center justify-center rounded-2xl border-2 border-dashed px-4 py-5 text-center transition-colors ${
+                              isDraggingProof
+                                ? 'border-[#0F3D91] bg-[#E8F3FF]'
+                                : 'border-[#C5DCF7] bg-[#F8FBFF] hover:border-[#0F3D91] hover:bg-[#EFF6FF]'
+                            }`}
+                          >
+                            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-white text-[#0F3D91] shadow-2xs">
+                              <ImagePlus className="h-5 w-5" aria-hidden="true" />
+                            </span>
+                            <span className="mt-2 text-xs font-bold text-[#0B1E3D]">
+                              {isEn
+                                ? 'Click to choose or drag screenshot here'
+                                : 'Klik pilih file atau seret screenshot ke sini'}
+                            </span>
+                            <span className="mt-0.5 text-[11px] text-[#526D91]">
+                              JPG, PNG, WEBP · maks 5 MB
+                            </span>
+                          </label>
+                        ) : (
+                          <div className="flex items-center gap-3 rounded-2xl border border-[#7DD3FC] bg-[#F0F9FF] p-3">
+                            {proofPreviewUrl && (
+                              <img
+                                src={proofPreviewUrl}
+                                alt="Preview bukti pembayaran"
+                                className="h-14 w-14 shrink-0 rounded-xl border border-[#DCE8F8] object-cover"
+                              />
+                            )}
+                            <div className="min-w-0 flex-1">
+                              <p className="truncate text-xs font-bold text-[#0B1E3D]">
+                                {proofFile.name}
+                              </p>
+                              <p className="text-[11px] text-[#0369A1]">
+                                {formatFileSize(proofFile.size)} · {isEn ? 'Ready to submit' : 'Siap dikirim'}
+                              </p>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={clearProofSelection}
+                              aria-label={isEn ? 'Remove proof' : 'Hapus bukti'}
+                              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#4B607F] hover:bg-red-50 hover:text-red-600"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        )}
+                      </div>
+
+                      <div>
+                        <label
+                          htmlFor="proof-ref-note"
+                          className="mb-1 block text-[11px] font-semibold text-[#526D91]"
+                        >
+                          {paymentMethod === 'CRYPTO'
+                            ? 'Tx Hash (opsional)'
+                            : isEn
+                              ? 'Transfer reference / note (optional)'
+                              : 'Catatan / nomor referensi transfer (opsional)'}
+                        </label>
+                        <input
+                          id="proof-ref-note"
+                          type="text"
+                          value={proofRefNote}
+                          onChange={(e) => setProofRefNote(e.target.value)}
+                          placeholder={
+                            paymentMethod === 'CRYPTO'
+                              ? '0x...'
+                              : isEn
+                                ? 'e.g. GoPay / BCA ref number'
+                                : 'Contoh: No. Ref GoPay / BCA'
+                          }
+                          className="min-h-[40px] w-full rounded-xl border border-[#DCE8F8] bg-[#FAFCFF] px-3.5 text-xs text-[#0B1E3D] placeholder:text-[#8CA0BC] focus:border-[#0F3D91] focus:bg-white focus:outline-none"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {stockCheckError && (
-                  <p role="alert" className="rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-700">
+                  <p role="alert" className="rounded-xl bg-red-50 px-4 py-2.5 text-center text-xs font-semibold text-red-700">
                     {stockCheckError}
                   </p>
                 )}
 
-                <div className="flex items-center gap-2.5 pt-1">
+                <div className="flex items-center justify-between gap-3">
                   <button
                     type="button"
                     onClick={() => {
                       setStockCheckError('')
-                      setStage('PAY')
+                      setStage('STEP_SUMMARY')
                     }}
-                    className="min-h-[46px] rounded-full border border-[#DCE8F8] bg-white px-5 text-xs font-bold text-[#435D80] transition-colors hover:bg-[#F3F8FE]"
+                    className="inline-flex min-h-[46px] items-center gap-1.5 rounded-full border border-[#0B1E3D]/30 bg-white px-5 text-xs font-bold text-[#0B1E3D] transition-colors hover:bg-[#EAF3FD]"
                   >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
                     {isEn ? 'Back' : 'Kembali'}
                   </button>
                   <button
                     type="submit"
-                    className="min-h-[46px] flex-1 whitespace-nowrap rounded-full bg-[#0F3D91] px-5 text-sm font-extrabold text-white transition-colors hover:bg-[#092966]"
+                    disabled={paymentMethod !== 'BALANCE' && !proofFile}
+                    className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#0F3D91] pl-6 pr-2.5 text-sm font-bold text-white transition-all hover:bg-[#092966] disabled:cursor-not-allowed disabled:bg-[#0F3D91]/45"
                   >
-                    {isEn ? 'Submit Proof & Check Stock' : 'Kirim Bukti & Cek Stok'}
+                    <span>{isEn ? 'Confirm Payment' : 'Konfirmasi Pembayaran'}</span>
+                    <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#38BDF8] text-[#071A38]">
+                      <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+                    </span>
                   </button>
                 </div>
+
+                {paymentMethod !== 'BALANCE' && !proofFile && (
+                  <p className="text-center text-[11px] text-[#526D91]">
+                    {isEn
+                      ? 'Upload your payment screenshot to enable confirmation.'
+                      : 'Unggah bukti pembayaran terlebih dahulu untuk mengaktifkan tombol konfirmasi.'}
+                  </p>
+                )}
               </form>
             )}
 
@@ -1417,25 +1613,17 @@ export const CheckoutModal: React.FC = () => {
                           ? 'Uploading Payment Proof...'
                           : 'Mengunggah Bukti Pembayaran...'
                       : checkStep === 2
-                        ? paymentMethod === 'BALANCE'
-                          ? isEn
-                            ? 'Verifying Payment...'
-                            : 'Memverifikasi Pembayaran...'
-                          : isEn
-                            ? 'Waiting for Admin Confirmation...'
-                            : 'Menunggu Konfirmasi Admin...'
+                        ? isEn
+                          ? 'Verifying Payment Automatically...'
+                          : 'Memverifikasi Pembayaran Otomatis...'
                         : isEn
                           ? 'Checking Stock Availability...'
                           : 'Mengecek Ketersediaan Stok...'}
                   </h2>
                   <p className="mx-auto mt-1 max-w-md text-xs leading-relaxed text-[#435D80]">
-                    {checkStep === 2 && paymentMethod !== 'BALANCE'
-                      ? isEn
-                        ? 'Your payment proof has been received. Please wait while our admin reviews and confirms your order.'
-                        : 'Bukti pembayaran sudah diterima. Mohon tunggu admin memeriksa & mengonfirmasi pesananmu.'
-                      : isEn
-                        ? 'Please wait a moment while we process your order.'
-                        : 'Mohon tunggu sebentar, pesanan sedang diproses.'}
+                    {isEn
+                      ? 'Please wait a moment while we confirm your order automatically.'
+                      : 'Mohon tunggu sebentar, pesananmu sedang dikonfirmasi secara otomatis.'}
                   </p>
                 </div>
 
@@ -1468,14 +1656,9 @@ export const CheckoutModal: React.FC = () => {
                     },
                     {
                       step: 2,
-                      label:
-                        paymentMethod === 'BALANCE'
-                          ? isEn
-                            ? 'Verify payment'
-                            : 'Memverifikasi pembayaran'
-                          : isEn
-                            ? 'Waiting for admin confirmation'
-                            : 'Menunggu konfirmasi admin',
+                      label: isEn
+                        ? 'Verify payment automatically'
+                        : 'Verifikasi pembayaran otomatis',
                     },
                     {
                       step: 3,
@@ -1545,21 +1728,14 @@ export const CheckoutModal: React.FC = () => {
                     {accountMode === 'OWN_EMAIL' ? (
                       <>
                         {isEn ? 'Activation is being processed for ' : 'Aktivasi diproses ke '}
-                        <span className="font-semibold text-[#0B1E3D]">{customerEmail}</span> &amp;{' '}
-                        <span className="font-mono-num font-semibold text-[#0B1E3D]">
-                          {customerWhatsapp}
-                        </span>
-                        .
+                        <span className="font-semibold text-[#0B1E3D]">{customerEmail}</span>.
                       </>
                     ) : (
                       <>
                         {isEn
                           ? 'Account details will be sent to '
                           : 'Detail akun dikirim ke '}
-                        <span className="font-mono-num font-semibold text-[#0B1E3D]">
-                          {customerWhatsapp}
-                        </span>
-                        .
+                        <span className="font-semibold text-[#0B1E3D]">{customerEmail}</span>.
                       </>
                     )}
                   </p>

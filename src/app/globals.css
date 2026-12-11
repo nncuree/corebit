@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
 :root {
-  --bg-canvas: #F7F8FA;
+  --bg-canvas: #F2F6FC;
   --bg-surface: #FFFFFF;
-  --bg-surface-soft: #F2F4F7;
-  --border-subtle: #E6EAF0;
-  --border-strong: #CBD5E1;
+  --bg-surface-soft: #E6EFFA;
+  --bg-navy: #0B1E3D;
+  --border-subtle: rgba(11, 30, 61, 0.12);
+  --border-strong: rgba(11, 30, 61, 0.24);
   --brand-cobalt: #0F3D91;
-  --brand-cobalt-deep: #092966;
+  --brand-cobalt-bright: #1D4ED8;
   --brand-sky: #38BDF8;
-  --brand-sky-bright: #7DD3FC;
-  --brand-sky-wash: #DDF1FF;
+  --brand-sky-soft: #7DD3FC;
   --ink-primary: #0B1E3D;
-  --ink-secondary: #52637A;
+  --ink-secondary: #4B607F;
 }
 
 html {
@@ -23,9 +23,13 @@ html {
 body {
   background-color: var(--bg-canvas);
   color: var(--ink-primary);
-  font-family: var(--font-jakarta), system-ui, -apple-system, sans-serif;
+  font-family: var(--font-sans), system-ui, -apple-system, sans-serif;
   overflow-x: clip;
   -webkit-font-smoothing: antialiased;
+}
+
+.font-display {
+  font-family: 'Space Grotesk', var(--font-sans), system-ui, sans-serif;
 }
 
 .no-scrollbar {
@@ -42,7 +46,6 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* R-39: Accessible interaction affordances */
 a[href],
 button:not(:disabled),
 select:not(:disabled),
@@ -59,16 +62,9 @@ select:disabled,
   cursor: not-allowed;
 }
 
-/* R-32: High-contrast keyboard focus rings */
 :focus-visible {
-  outline: 2px solid #0284C7;
+  outline: 2px solid #0F3D91;
   outline-offset: 2px;
-}
-
-/* Curved bottom hero cut echoing Gromuse video silhouette */
-.hero-curve {
-  border-bottom-left-radius: 28px;
-  border-bottom-right-radius: 28px;
 }
 
 @media (prefers-reduced-motion: reduce) {

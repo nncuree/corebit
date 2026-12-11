@@ -2,12 +2,8 @@
 
 import React from 'react'
 import { motion } from 'framer-motion'
-import { ArrowRight } from 'lucide-react'
-import {
-  SUBSCRIPTIONS,
-  type SubscriptionCategory,
-} from '@/data/subscriptions'
-import { formatPrice } from '@/lib/i18n'
+import { ArrowRight, ArrowUpRight, ShieldCheck } from 'lucide-react'
+import { type SubscriptionCategory } from '@/data/subscriptions'
 import { useStore } from '@/context/StoreContext'
 import { ServiceLogo } from './ServiceLogo'
 
@@ -26,31 +22,31 @@ const CATEGORY_TILES: Array<{
 }> = [
   {
     id: 'AI Tools',
-    title: { id: 'AI Tools', en: 'AI Tools' },
-    subtitle: { id: 'Claude, ChatGPT, Gemini', en: 'Claude, ChatGPT, Gemini' },
-    countLabel: { id: '5 Paket', en: '5 Plans' },
-    logoIds: ['claude-pro-1m', 'chatgpt-plus-1m', 'gemini-pro-1m'],
+    title: { id: 'AI Assistant', en: 'AI Assistant' },
+    subtitle: { id: 'Gemini, Claude, ChatGPT', en: 'Gemini, Claude, ChatGPT' },
+    countLabel: { id: '14 Paket', en: '14 Plans' },
+    logoIds: ['gemini-pro-1m', 'claude-pro-1m', 'chatgpt-plus-1m'],
   },
   {
     id: 'Design & Creative',
     title: { id: 'Design & Creative', en: 'Design & Creative' },
-    subtitle: { id: 'Canva, CapCut, Figma', en: 'Canva, CapCut, Figma' },
-    countLabel: { id: '5 Paket', en: '5 Plans' },
-    logoIds: ['canva-pro-1m', 'capcut-pro-1m', 'figma-pro-1m'],
+    subtitle: { id: 'Leonardo, CapCut, iCloud', en: 'Leonardo, CapCut, iCloud' },
+    countLabel: { id: '6 Paket', en: '6 Plans' },
+    logoIds: ['canva-pro-1m', 'capcut-pro-1m', 'icloud-1tb-1y'],
   },
   {
     id: 'Entertainment',
-    title: { id: 'Entertainment', en: 'Entertainment' },
-    subtitle: { id: 'Netflix, Spotify, YouTube', en: 'Netflix, Spotify, YouTube' },
-    countLabel: { id: '4 Paket', en: '4 Plans' },
+    title: { id: 'Hiburan & Streaming', en: 'Entertainment' },
+    subtitle: { id: 'Netflix 4K, YouTube, Spotify', en: 'Netflix 4K, YouTube, Spotify' },
+    countLabel: { id: '5 Paket', en: '5 Plans' },
     logoIds: ['netflix-4k-1m', 'spotify-ind-1m', 'youtube-prem-1m'],
   },
   {
     id: 'BUNDLE',
     title: { id: 'Bundle Hemat', en: 'Saver Bundles' },
-    subtitle: { id: 'Gabungan paket irit', en: 'Value combo packs' },
+    subtitle: { id: 'Paket gabungan lebih irit', en: 'Value combo packs' },
     countLabel: { id: '3 Bundle', en: '3 Bundles' },
-    logoIds: ['claude-pro-1m', 'canva-pro-1m', 'netflix-4k-1m'],
+    logoIds: ['gemini-pro-1m', 'canva-pro-1m', 'netflix-4k-1m'],
   },
 ]
 
@@ -62,10 +58,6 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
   const { locale } = useStore()
   const isEn = locale === 'en'
 
-  const claude = SUBSCRIPTIONS[0]
-  const chatgpt = SUBSCRIPTIONS[1]
-  const gemini = SUBSCRIPTIONS[2]
-
   const handleTileClick = (id: SubscriptionCategory | 'BUNDLE') => {
     if (id === 'BUNDLE') {
       document.getElementById('paket-bundle')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
@@ -76,120 +68,132 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
   }
 
   return (
-    <section id="top" className="mx-auto max-w-7xl px-3.5 pt-4 sm:px-6 sm:pt-5 lg:px-8">
-      {/* Deep Cobalt Hero with Curved Arch Bottom */}
-      <div className="relative overflow-hidden rounded-t-3xl bg-[#0F3D91] px-5 pb-12 pt-8 text-white sm:px-10 sm:pb-14 sm:pt-11 lg:px-12 lg:pb-16 lg:pt-12">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-20 h-80 w-80 rounded-full bg-[#38BDF8]/20 blur-3xl sm:h-96 sm:w-96"
-        />
+    <section id="top" className="mx-auto max-w-7xl px-4 pt-6 sm:px-6 sm:pt-10 lg:px-8">
+      {/* Editorial Hero Section on Warm Alabaster Canvas */}
+      <div className="grid grid-cols-1 items-center gap-10 lg:grid-cols-12">
+        <div className="lg:col-span-7">
+          <p className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.14em] text-[#4B607F] uppercase">
+            <svg
+              viewBox="0 0 16 16"
+              className="h-3.5 w-3.5 shrink-0 text-[#0F3D91]"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+              strokeLinecap="round"
+              aria-hidden="true"
+            >
+              <path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" />
+            </svg>
+            {isEn ? 'Trusted Digital Storefront' : 'Marketplace Produk Digital Terpercaya'}
+          </p>
 
-        <div className="relative z-10 grid grid-cols-1 items-center gap-8 lg:grid-cols-12">
-          <div className="lg:col-span-6">
-            <h1 className="text-[28px] font-extrabold leading-[1.12] tracking-[-0.03em] text-white sm:text-4xl lg:text-[46px]">
-              {isEn
-                ? 'AI & Pro App Subscriptions, Ready Fast'
-                : 'Langganan AI & Aplikasi Pro, Langsung Aktif'}
-            </h1>
-            <p className="mt-3.5 max-w-md text-xs leading-relaxed text-sky-100/90 sm:mt-4 sm:text-sm">
-              {isEn
-                ? 'Get Claude Pro, ChatGPT Plus, Gemini Pro, Canva, and Netflix 4K in one place. Activate on your own email or get a ready-to-use account.'
-                : 'Dapatkan Claude Pro, ChatGPT Plus, Gemini Pro, Canva, hingga Netflix 4K dalam satu tempat. Bisa pakai email sendiri atau dibuatkan akun baru siap pakai.'}
-            </p>
+          <h1 className="font-display mt-4 text-[34px] font-bold leading-[1.05] tracking-[-0.03em] text-[#0B1E3D] uppercase sm:text-5xl lg:text-[56px]">
+            {isEn ? (
+              <>
+                AI &amp; <span className="text-[#0F3D91]">PREMIUM APPS</span> AT SMARTER PRICES
+              </>
+            ) : (
+              <>
+                LANGGANAN AI &amp; <span className="text-[#0F3D91]">APLIKASI PREMIUM</span> HARGA HEMAT
+              </>
+            )}
+          </h1>
 
-            <div className="mt-6 sm:mt-7">
+          <p className="mt-4 max-w-xl text-sm leading-relaxed text-[#4B607F] sm:text-base">
+            {isEn
+              ? 'Get Gemini Ultra, Claude, ChatGPT, creative tools, and streaming plans with fast activation, easy checkout, and full warranty.'
+              : 'Akses Gemini Ultra, Claude, ChatGPT, tools kreatif, hingga streaming favorit. Aktivasi cepat, pembayaran praktis, dan bergaransi.'}
+          </p>
+
+          {/* Clean Metrics + CTA Buttons in One Unified Row (No Divider Lines) */}
+          <div className="mt-7 flex flex-wrap items-center gap-x-7 gap-y-5">
+            <div className="flex items-center gap-6 sm:gap-8">
+              <div>
+                <p className="font-display font-mono-num text-2xl font-bold leading-none text-[#0B1E3D]">
+                  3K+
+                </p>
+                <p className="mt-1 text-xs font-medium text-[#4B607F]">
+                  {isEn ? 'Customers' : 'Pelanggan'}
+                </p>
+              </div>
+              <div>
+                <p className="font-display font-mono-num text-2xl font-bold leading-none text-[#0B1E3D]">
+                  2K+
+                </p>
+                <p className="mt-1 text-xs font-medium text-[#4B607F]">
+                  {isEn ? 'Orders' : 'Transaksi'}
+                </p>
+              </div>
+              <div>
+                <p className="font-display font-mono-num text-2xl font-bold leading-none text-[#0B1E3D]">
+                  4.9
+                </p>
+                <p className="mt-1 text-xs font-medium text-[#4B607F]">
+                  {isEn ? 'Store Rating' : 'Rating Toko'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
               <button
                 type="button"
                 onClick={onOpenAllCatalog}
-                className="min-h-[46px] rounded-full bg-[#7DD3FC] px-8 text-sm font-extrabold text-[#08214D] shadow-sm transition-transform hover:scale-[1.02] hover:bg-[#BAE6FD] sm:min-h-[48px]"
+                className="inline-flex min-h-[48px] items-center gap-2.5 rounded-full bg-[#0F3D91] pl-6 pr-2.5 text-sm font-bold text-white transition-colors hover:bg-[#092966]"
               >
-                {isEn ? 'Browse Plans' : 'Lihat Paket'}
-              </button>
-            </div>
-          </div>
-
-          {/* Right: 3-Card Floating Brand Showcase */}
-          <div className="flex items-end justify-center pt-1 lg:col-span-6 lg:justify-end">
-            <div className="grid w-full max-w-[430px] grid-cols-3 items-end gap-2.5 sm:gap-3.5">
-              {/* Left: ChatGPT Plus */}
-              <motion.div
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.08 }}
-                className="flex min-w-0 flex-col overflow-hidden rounded-2xl bg-white text-center text-[#0B1E3D] shadow-lg"
-              >
-                <div className="h-18 w-full overflow-hidden sm:h-24">
-                  <ServiceLogo productId={chatgpt.id} fillStage />
-                </div>
-                <div className="px-1.5 py-2 sm:px-2.5 sm:py-2.5">
-                  <p className="truncate text-[11px] font-extrabold leading-tight sm:text-xs">
-                    {chatgpt.name}
-                  </p>
-                  <p className="font-mono-num mt-0.5 whitespace-nowrap text-[11px] font-extrabold text-[#0F3D91] sm:text-xs">
-                    {formatPrice(chatgpt.price, locale)}
-                  </p>
-                </div>
-              </motion.div>
-
-              {/* Center Elevated: Claude Pro */}
-              <motion.div
-                initial={{ opacity: 0, y: 12, scale: 0.96 }}
-                animate={{ opacity: 1, y: -10, scale: 1 }}
-                transition={{ duration: 0.45 }}
-                className="relative flex min-w-0 flex-col overflow-hidden rounded-2xl border-2 border-[#7DD3FC] bg-white text-center text-[#0B1E3D] shadow-xl"
-              >
-                <span className="absolute left-1/2 top-1.5 z-10 -translate-x-1/2 rounded-full bg-[#0F3D91] px-2.5 py-0.5 text-[9px] font-extrabold text-white shadow-xs sm:top-2 sm:text-[10px]">
-                  {isEn ? 'Popular' : 'Favorit'}
+                <span>{isEn ? 'Shop Now' : 'Belanja Sekarang'}</span>
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#38BDF8] text-[#071A38]">
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                 </span>
-                <div className="h-24 w-full overflow-hidden bg-[#FCE9DE] pt-4 sm:h-30 sm:pt-5">
-                  <ServiceLogo productId={claude.id} fillStage />
-                </div>
-                <div className="px-1.5 py-2 sm:px-2.5 sm:py-2.5">
-                  <p className="truncate text-xs font-extrabold leading-tight sm:text-sm">
-                    {claude.name}
-                  </p>
-                  <p className="font-mono-num mt-0.5 whitespace-nowrap text-xs font-extrabold text-[#0F3D91] sm:text-sm">
-                    {formatPrice(claude.price, locale)}
-                  </p>
-                </div>
-              </motion.div>
-
-              {/* Right: Gemini Pro */}
-              <motion.div
-                initial={{ opacity: 0, y: 18 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.45, delay: 0.14 }}
-                className="flex min-w-0 flex-col overflow-hidden rounded-2xl bg-white text-center text-[#0B1E3D] shadow-lg"
+              </button>
+              <a
+                href="#cara-aktif"
+                className="inline-flex min-h-[48px] items-center rounded-full border border-[#0B1E3D] bg-transparent px-6 text-sm font-bold text-[#0B1E3D] transition-colors hover:bg-[#0B1E3D] hover:text-white"
               >
-                <div className="h-18 w-full overflow-hidden sm:h-24">
-                  <ServiceLogo productId={gemini.id} fillStage />
-                </div>
-                <div className="px-1.5 py-2 sm:px-2.5 sm:py-2.5">
-                  <p className="truncate text-[11px] font-extrabold leading-tight sm:text-xs">
-                    {gemini.name}
-                  </p>
-                  <p className="font-mono-num mt-0.5 whitespace-nowrap text-[11px] font-extrabold text-[#0F3D91] sm:text-xs">
-                    {formatPrice(gemini.price, locale)}
-                  </p>
-                </div>
-              </motion.div>
+                {isEn ? 'How to Order' : 'Cara Order'}
+              </a>
             </div>
           </div>
         </div>
 
-        {/* Concave Bottom Curve */}
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 1440 54"
-          preserveAspectRatio="none"
-          className="pointer-events-none absolute bottom-0 left-0 h-6 w-full sm:h-9"
-        >
-          <path d="M0,0 Q720,54 1440,0 L1440,54 L0,54 Z" fill="#F7F8FA" />
-        </svg>
+        {/* Right: Standalone Floating Gemini Chibi (No Box / No Card) */}
+        <div className="relative flex items-center justify-center lg:col-span-5 lg:justify-end">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute h-72 w-72 rounded-full bg-[#38BDF8]/20 blur-3xl sm:h-80 sm:w-80"
+          />
+          <motion.img
+            src="/images/chibi-gemini-cutout.png"
+            alt="CoreBit Gemini AI Chibi Mascot"
+            initial={{ opacity: 0, scale: 0.94, y: 12 }}
+            animate={{ opacity: 1, scale: 1, y: [0, -8, 0] }}
+            transition={{
+              opacity: { duration: 0.45 },
+              scale: { duration: 0.45 },
+              y: { duration: 4.5, repeat: Infinity, ease: 'easeInOut' },
+            }}
+            className="relative z-10 max-h-[340px] w-auto select-none object-contain drop-shadow-[0_22px_32px_rgba(15,61,145,0.18)] sm:max-h-[400px]"
+          />
+        </div>
+      </div>
+
+      {/* Signature Deep Navy Trust Ribbon */}
+      <div className="mt-8 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 rounded-2xl bg-[#0B1E3D] px-5 py-3.5 text-xs font-bold tracking-[0.06em] text-white uppercase">
+        <span className="inline-flex items-center gap-2">
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#38BDF8] text-[#071A38]">
+            <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+          </span>
+          {isEn ? 'PRIVATE ACCOUNTS · NO SHARING' : 'AKUN PRIVATE · NO SHARING'}
+        </span>
+        <span className="hidden text-white/25 sm:inline">•</span>
+        <span className="text-sky-100/85">
+          {isEn ? 'FULL WARRANTY · INSTANT DELIVERY' : 'GARANSI PENUH · PROSES CEPAT'}
+        </span>
+        <span className="hidden text-white/25 sm:inline">•</span>
+        <span className="text-[#7DD3FC]">QRIS &amp; BNB CHAIN (USDT)</span>
       </div>
 
       {/* Category Strip */}
-      <div className="mt-5 grid grid-cols-2 gap-2.5 sm:mt-6 sm:gap-3 lg:grid-cols-[1fr_1fr_1fr_1fr_126px]">
+      <div className="mt-6 grid grid-cols-2 gap-3 lg:grid-cols-[1fr_1fr_1fr_1fr_132px]">
         {CATEGORY_TILES.map((tile) => {
           const selected = tile.id !== 'BUNDLE' && activeCategory === tile.id
           return (
@@ -197,19 +201,19 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
               key={tile.id}
               type="button"
               onClick={() => handleTileClick(tile.id)}
-              className={`group flex min-h-[106px] min-w-0 flex-col justify-between rounded-2xl bg-white p-3.5 text-left shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] transition-all hover:-translate-y-0.5 hover:shadow-[0_12px_24px_-12px_rgba(15,61,145,0.18)] sm:min-h-[112px] sm:p-4 ${
-                selected ? 'ring-2 ring-[#0F3D91]' : ''
+              className={`group flex min-h-[104px] min-w-0 flex-col justify-between rounded-2xl border bg-white p-4 text-left transition-all hover:-translate-y-0.5 hover:border-[#0F3D91] ${
+                selected ? 'border-[#0F3D91] ring-2 ring-[#0F3D91]/20' : 'border-[#0B1E3D]/12'
               }`}
             >
               <div className="min-w-0">
-                <p className="truncate text-xs font-extrabold text-[#0B1E3D] sm:text-sm">
+                <p className="font-display truncate text-sm font-bold text-[#0B1E3D] uppercase">
                   {tile.title[locale]}
                 </p>
-                <p className="mt-0.5 truncate text-[11px] text-[#64748B]">{tile.subtitle[locale]}</p>
+                <p className="mt-0.5 truncate text-[11px] text-[#4B607F]">{tile.subtitle[locale]}</p>
               </div>
 
               <div className="mt-3 flex items-center justify-between gap-2">
-                <span className="rounded-md bg-[#F1F5F9] px-2 py-0.5 text-[10px] font-bold text-[#0F3D91] sm:text-[11px]">
+                <span className="rounded-full bg-[#EAF2FD] px-2.5 py-0.5 text-[10px] font-bold text-[#0F3D91]">
                   {tile.countLabel[locale]}
                 </span>
                 <div className="flex shrink-0 -space-x-2">
@@ -218,7 +222,7 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
                       key={id}
                       className="inline-flex rounded-xl border-2 border-white bg-white shadow-xs transition-transform group-hover:scale-105"
                     >
-                      <ServiceLogo productId={id} className="h-8 w-8 sm:h-9 sm:w-9" />
+                      <ServiceLogo productId={id} className="h-7 w-7 sm:h-8 sm:w-8" />
                     </span>
                   ))}
                 </div>
@@ -227,19 +231,20 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
           )
         })}
 
-        {/* Compact Bright Accent "View All" Tile */}
         <button
           type="button"
           onClick={() => {
             onSelectCategory('ALL')
             onOpenAllCatalog()
           }}
-          className="col-span-2 flex min-h-[72px] flex-row items-center justify-center gap-3 rounded-2xl bg-[#7DD3FC] px-4 py-3 text-center text-[#08214D] shadow-[0_6px_18px_-8px_rgba(2,132,199,0.45)] transition-colors hover:bg-[#BAE6FD] sm:min-h-[112px] lg:col-span-1 lg:flex-col lg:gap-2"
+          className="col-span-2 flex min-h-[68px] flex-row items-center justify-center gap-3 rounded-2xl bg-[#38BDF8] px-4 py-3 text-center text-[#071A38] transition-colors hover:bg-[#7DD3FC] lg:col-span-1 lg:min-h-[104px] lg:flex-col lg:gap-2"
         >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[#0F3D91] shadow-xs sm:h-10 sm:w-10">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0B1E3D] text-[#7DD3FC]">
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </span>
-          <span className="text-xs font-extrabold">{isEn ? 'View All' : 'Lihat Semua'}</span>
+          <span className="font-display text-xs font-bold uppercase">
+            {isEn ? 'View All' : 'Lihat Semua'}
+          </span>
         </button>
       </div>
     </section>

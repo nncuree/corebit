@@ -1,21 +1,18 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
 import {
-  ArrowRight,
+  ArrowUpRight,
   Headphones,
-  Layers,
-  Mail,
-  PackageCheck,
   RotateCcw,
+  ShieldCheck,
   ShoppingBag,
   SlidersHorizontal,
-  UserPlus,
+  Verified,
+  Zap,
 } from 'lucide-react'
 import {
   FEATURED_BUNDLES,
-  PROMO_HIGHLIGHTS,
   SUBSCRIPTIONS,
   type PlanAccessType,
   type SubscriptionCategory,
@@ -26,7 +23,6 @@ import {
   formatPrice,
   getLocalizedBundle,
   getLocalizedProduct,
-  getLocalizedPromo,
 } from '@/lib/i18n'
 import { useStore } from '@/context/StoreContext'
 import { FlashDealSpotlight } from './FlashDealSpotlight'
@@ -48,24 +44,15 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
   onInspectProduct,
   catalogRef,
 }) => {
-  const { locale, products, addBundleToCart, addToCart } = useStore()
+  const { locale, products, addBundleToCart } = useStore()
   const isEn = locale === 'en'
-  const [bestSellerTab, setBestSellerTab] = useState<'ALL' | SubscriptionCategory>('ALL')
   const [accessFilter, setAccessFilter] = useState<'ALL' | PlanAccessType>('ALL')
   const [sortBy, setSortBy] = useState<'POPULAR' | 'PRICE_ASC' | 'PRICE_DESC'>('POPULAR')
 
-  const featuredProducts = useMemo(
-    () => products.filter((p) => p.featured).slice(0, 10),
+  const bestSellerProducts = useMemo(
+    () => products.filter((p) => p.bestSeller).slice(0, 8),
     [products],
   )
-
-  const bestSellerProducts = useMemo(() => {
-    const base =
-      bestSellerTab === 'ALL'
-        ? products.filter((p) => p.bestSeller)
-        : products.filter((p) => p.category === bestSellerTab)
-    return base.slice(0, 5)
-  }, [bestSellerTab, products])
 
   const filteredCatalog = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
@@ -86,71 +73,110 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
     return list
   }, [searchQuery, activeCategory, accessFilter, sortBy, products])
 
-  const whyCards = isEn
+  const trustCards = isEn
     ? [
         {
-          icon: <Mail className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
-          title: 'Flexible Account Setup',
-          desc: 'Activate directly on your personal email or receive a ready-to-use account via phone.',
+          icon: <Zap className="h-5 w-5 text-[#0F3D91]" aria-hidden="true" />,
+          title: 'INSTANT PROCESS',
+          desc: 'Accounts are prepared and sent within minutes after verification.',
         },
         {
-          icon: <Layers className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
-          title: 'Full Catalog & Bundles',
-          desc: '14+ AI, design, and entertainment plans plus value bundles in one seamless cart.',
+          icon: <ShieldCheck className="h-5 w-5 text-[#0F3D91]" aria-hidden="true" />,
+          title: 'FULL WARRANTY',
+          desc: 'Every subscription is covered for the entire active duration.',
         },
         {
-          icon: <PackageCheck className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
-          title: 'Auto Stock Check',
-          desc: 'Once you upload payment proof, our system verifies and locks your slot automatically.',
+          icon: <Verified className="h-5 w-5 text-[#0F3D91]" aria-hidden="true" />,
+          title: 'VERIFIED ACCOUNTS',
+          desc: 'Official & verified plans — activate on your own email or new private account.',
         },
         {
-          icon: <Headphones className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
-          title: 'Responsive Support',
-          desc: 'Our team assists with order processing, login guides, and monthly renewals.',
+          icon: <Headphones className="h-5 w-5 text-[#0F3D91]" aria-hidden="true" />,
+          title: '24/7 SUPPORT',
+          desc: 'Responsive assistance for login guides, troubleshooting, and renewals.',
         },
       ]
     : [
         {
-          icon: <Mail className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
-          title: 'Opsi Akun Fleksibel',
-          desc: 'Pilih pakai email pribadi milikmu atau dibuatkan akun baru siap pakai via telepon.',
+          icon: <Zap className="h-5 w-5 text-[#0F3D91]" aria-hidden="true" />,
+          title: 'PROSES INSTAN',
+          desc: 'Akun dikirim cepat dalam hitungan menit setelah pembayaran dikonfirmasi.',
         },
         {
-          icon: <Layers className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
-          title: 'Paket Lengkap & Bundle',
-          desc: 'Tersedia 14+ layanan AI, desain, dan hiburan serta paket bundle hemat dalam satu keranjang.',
+          icon: <ShieldCheck className="h-5 w-5 text-[#0F3D91]" aria-hidden="true" />,
+          title: 'GARANSI PENUH',
+          desc: 'Setiap produk bergaransi selama masa aktif langganan berjalan.',
         },
         {
-          icon: <PackageCheck className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
-          title: 'Cek Stok Otomatis',
-          desc: 'Setelah unggah bukti transaksi, sistem langsung cek ketersediaan stok dan mengunci slot.',
+          icon: <Verified className="h-5 w-5 text-[#0F3D91]" aria-hidden="true" />,
+          title: 'AKUN LEGAL',
+          desc: 'Semua produk resmi dan terverifikasi, bisa pakai email sendiri atau akun baru.',
         },
         {
-          icon: <Headphones className="h-11 w-11 text-[#7DD3FC]" aria-hidden="true" />,
-          title: 'Bantuan Responsif',
-          desc: 'Tim siap membantu proses pesanan, panduan login, hingga perpanjangan bulan berikutnya.',
+          icon: <Headphones className="h-5 w-5 text-[#0F3D91]" aria-hidden="true" />,
+          title: 'SUPPORT 24/7',
+          desc: 'Tim siap membantu kapan pun untuk panduan login hingga perpanjangan.',
         },
       ]
 
   return (
     <>
-      {/* 1. Featured Subscriptions */}
-      <section className="mx-auto max-w-7xl px-3.5 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <div className="mb-5 flex items-center justify-between gap-3 sm:mb-6">
-          <h2 className="text-xl font-extrabold tracking-tight text-[#0B1E3D] sm:text-[26px]">
-            {isEn ? 'Featured Subscriptions' : 'Langganan Pilihan'}
-          </h2>
+      {/* 1. Dark Charcoal Flash Sale Showcase */}
+      <FlashDealSpotlight />
+
+      {/* 2. 4 Editorial Trust Cards */}
+      <section id="cara-aktif" className="mx-auto max-w-7xl scroll-mt-24 px-4 py-6 sm:px-6 lg:px-8">
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
+          {trustCards.map((item) => (
+            <div
+              key={item.title}
+              className="rounded-2xl border border-[#0B1E3D]/12 bg-white p-5 transition-colors hover:border-[#0F3D91]/40"
+            >
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#0F3D91]/14 bg-[#EAF2FD]">
+                {item.icon}
+              </div>
+              <h3 className="font-display mt-4 text-sm font-bold tracking-tight text-[#0B1E3D] uppercase">
+                {item.title}
+              </h3>
+              <p className="mt-1.5 text-xs leading-relaxed text-[#4B607F]">{item.desc}</p>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* 3. Best Sellers / Customer Favorites */}
+      <section className="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="inline-flex items-center gap-2 text-[11px] font-bold tracking-[0.14em] text-[#4B607F] uppercase">
+              <svg
+                viewBox="0 0 16 16"
+                className="h-3.5 w-3.5 shrink-0 text-[#0F3D91]"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <path d="M8 1.5v13M1.5 8h13M3.4 3.4l9.2 9.2M12.6 3.4l-9.2 9.2" />
+              </svg>
+              {isEn ? 'BEST SELLERS' : 'PRODUK TERLARIS'}
+            </p>
+            <h2 className="font-display mt-1 text-2xl font-bold tracking-tight text-[#0B1E3D] uppercase sm:text-4xl">
+              {isEn ? 'CUSTOMER FAVORITE PICKS' : 'PILIHAN FAVORIT PELANGGAN KAMI'}
+            </h2>
+          </div>
           <a
             href="#katalog-lengkap"
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-[#E11D48] hover:text-[#BE123C] sm:text-sm"
+            className="inline-flex items-center gap-1 border-b border-[#0B1E3D] pb-1 text-xs font-bold text-[#0B1E3D] transition-colors hover:border-[#0F3D91] hover:text-[#0F3D91]"
           >
-            {isEn ? 'View all' : 'Lihat semua'}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            {isEn ? 'View all products' : 'Lihat semua produk'}
+            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
           </a>
         </div>
 
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
-          {featuredProducts.map((product) => (
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          {bestSellerProducts.map((product) => (
             <SubscriptionCard
               key={product.id}
               product={product}
@@ -160,84 +186,78 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
         </div>
       </section>
 
-      {/* 2. Value Bundles */}
+      {/* 4. Value Bundles */}
       <section
         id="paket-bundle"
-        className="mx-auto max-w-7xl scroll-mt-24 px-3.5 py-6 sm:px-6 sm:py-8 lg:px-8"
+        className="mx-auto max-w-7xl scroll-mt-24 px-4 py-6 sm:px-6 sm:py-8 lg:px-8"
       >
-        <div className="mb-5 flex items-center justify-between gap-4">
-          <h2 className="text-xl font-extrabold tracking-tight text-[#0B1E3D] sm:text-[26px]">
-            {isEn ? 'Saver Bundles' : 'Paket Bundle Hemat'}
-          </h2>
-          <a
-            href="#katalog-lengkap"
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-[#E11D48] hover:text-[#BE123C] sm:text-sm"
-          >
-            {isEn ? 'All plans' : 'Semua paket'}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </a>
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <p className="text-[11px] font-bold tracking-[0.12em] text-[#0F3D91] uppercase">
+              {isEn ? 'COMBO PACKS' : 'PAKET BUNDLE HEMAT'}
+            </p>
+            <h2 className="font-display mt-1 text-2xl font-bold tracking-tight text-[#0B1E3D] uppercase sm:text-3xl">
+              {isEn ? 'MORE APPS, LOWER PRICE' : 'LEBIH BANYAK APLIKASI, HARGA LEBIH IRIT'}
+            </h2>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
           {FEATURED_BUNDLES.map((bundle) => {
             const locBundle = getLocalizedBundle(bundle, locale)
             return (
               <div
                 key={bundle.id}
-                className="group flex min-w-0 flex-col overflow-hidden rounded-3xl bg-white shadow-[0_4px_20px_-8px_rgba(15,23,42,0.08)] transition-all hover:-translate-y-0.5 hover:shadow-[0_16px_32px_-16px_rgba(15,23,42,0.16)]"
+                className="flex min-w-0 flex-col overflow-hidden rounded-3xl border border-[#0B1E3D]/12 bg-white transition-all hover:-translate-y-0.5 hover:border-[#0F3D91]"
               >
                 <div
-                  className="relative flex h-24 items-start justify-between p-5 text-white sm:h-28"
+                  className="relative flex h-24 items-start justify-between p-5 text-white"
                   style={{ backgroundColor: bundle.bgColor }}
                 >
-                  <span
-                    className="inline-flex rounded-full px-3 py-1 text-[11px] font-extrabold text-[#0B1E3D] shadow-xs"
-                    style={{ backgroundColor: bundle.badgeBg }}
-                  >
+                  <span className="inline-flex rounded-full bg-[#38BDF8] px-3 py-1 text-[11px] font-extrabold text-[#071A38]">
                     {isEn ? 'Save' : 'Hemat'}{' '}
                     {formatPrice(bundle.originalTotal - bundle.bundlePrice, locale)}
                   </span>
-                  <span className="rounded-full bg-black/15 px-2.5 py-1 text-[11px] font-bold text-white backdrop-blur-xs">
+                  <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold text-white">
                     {bundle.productIds.length} {isEn ? 'Apps' : 'Aplikasi'}
                   </span>
                 </div>
 
                 <div className="relative flex flex-1 flex-col justify-between px-5 pb-5 pt-2">
-                  <div className="-mt-9 mb-3.5 flex items-center -space-x-2.5">
-                    {bundle.productIds.map((pid) => (
-                      <span
-                        key={pid}
-                        className="inline-flex h-14 w-14 shrink-0 overflow-hidden rounded-2xl border-[3px] border-white bg-white shadow-md"
-                      >
-                        <ServiceLogo productId={pid} className="h-full w-full rounded-none" />
-                      </span>
-                    ))}
-                  </div>
-
                   <div>
-                    <h3 className="text-base font-extrabold tracking-tight text-[#0B1E3D] sm:text-lg">
-                      {locBundle.title}
-                    </h3>
-                    <p className="mt-0.5 text-xs text-[#64748B]">{locBundle.subtitle}</p>
-                  </div>
-
-                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-[#F1F5F9] pt-3.5">
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-mono-num text-lg font-extrabold text-[#0B1E3D]">
-                        {formatPrice(bundle.bundlePrice, locale)}
-                      </span>
-                      <span className="font-mono-num text-xs text-[#94A3B8] line-through">
-                        {formatPrice(bundle.originalTotal, locale)}
-                      </span>
+                    <div className="-mt-8 mb-3.5 flex items-center -space-x-2">
+                      {bundle.productIds.map((pid) => (
+                        <span
+                          key={pid}
+                          className="inline-flex h-12 w-12 shrink-0 overflow-hidden rounded-2xl border-[3px] border-white bg-white shadow-sm"
+                        >
+                          <ServiceLogo productId={pid} className="h-full w-full rounded-none" />
+                        </span>
+                      ))}
                     </div>
 
+                    <h3 className="font-display text-lg font-bold tracking-tight text-[#0B1E3D] uppercase">
+                      {locBundle.title}
+                    </h3>
+                    <p className="mt-1 text-xs text-[#4B607F]">{locBundle.subtitle}</p>
+                  </div>
+
+                  <div className="mt-5 flex items-center justify-between gap-3 border-t border-[#0B1E3D]/10 pt-4">
+                    <div>
+                      <p className="font-mono-num text-xl font-extrabold text-[#0F3D91]">
+                        {formatPrice(bundle.bundlePrice, locale)}
+                      </p>
+                      <p className="font-mono-num text-[11px] text-[#7D90AC] line-through">
+                        {formatPrice(bundle.originalTotal, locale)}
+                      </p>
+                    </div>
                     <button
                       type="button"
-                      onClick={(e) => addBundleToCart(bundle.productIds, e.currentTarget)}
-                      className="inline-flex min-h-[42px] shrink-0 items-center gap-1.5 rounded-full bg-[#F2F4F7] px-4 text-xs font-extrabold text-[#0B1E3D] transition-colors hover:bg-[#7DD3FC] hover:text-[#08214D]"
+                      onClick={() => addBundleToCart(bundle.productIds)}
+                      className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full bg-[#0B1E3D] px-4 text-xs font-bold text-white transition-colors hover:bg-[#0F3D91]"
                     >
-                      <ShoppingBag className="h-3.5 w-3.5" aria-hidden="true" />
-                      {isEn ? 'Get Bundle' : 'Ambil Bundle'}
+                      <ShoppingBag className="h-3.5 w-3.5 text-[#7DD3FC]" aria-hidden="true" />
+                      {isEn ? 'Add Pack' : 'Ambil Bundle'}
                     </button>
                   </div>
                 </div>
@@ -247,257 +267,29 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
         </div>
       </section>
 
-      {/* 3. AI Plan Deals Spotlight */}
-      <FlashDealSpotlight />
-
-      {/* 4. 4 Curved-Dome Promo Cards */}
-      <section className="mx-auto max-w-7xl px-3.5 py-6 sm:px-6 sm:py-8 lg:px-8">
-        <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
-          {PROMO_HIGHLIGHTS.map((promo) => {
-            const linked = SUBSCRIPTIONS.find((p) => p.id === promo.productId)
-            const locPromo = getLocalizedPromo(promo, locale)
-            return (
-              <div
-                key={promo.id}
-                className="flex min-w-0 flex-col justify-between overflow-hidden rounded-3xl shadow-[0_6px_22px_-12px_rgba(15,23,42,0.12)]"
-                style={{ backgroundColor: promo.topBg }}
-              >
-                <div className="p-4 pb-3 sm:p-6 sm:pb-4">
-                  <p className="text-xs font-extrabold text-[#0B1E3D] sm:text-sm">
-                    {locPromo.kicker}
-                  </p>
-                  <p
-                    className="font-mono-num mt-1 text-2xl font-extrabold tracking-tight sm:text-[34px] sm:leading-none"
-                    style={{ color: promo.accentText }}
-                  >
-                    {locPromo.headline}
-                  </p>
-                  <p className="mt-2 line-clamp-2 text-[11px] leading-relaxed text-[#475569] sm:text-xs">
-                    {locPromo.description}
-                  </p>
-                </div>
-
-                <div className="relative pt-4">
-                  <svg
-                    aria-hidden="true"
-                    viewBox="0 0 300 34"
-                    preserveAspectRatio="none"
-                    className="block h-6 w-full sm:h-8"
-                  >
-                    <path d="M0,34 Q150,-14 300,34 L300,34 L0,34 Z" fill={promo.waveBg} />
-                  </svg>
-                  <div
-                    className="flex flex-col items-center px-3.5 pb-4 pt-1 sm:px-5 sm:pb-5"
-                    style={{ backgroundColor: promo.waveBg }}
-                  >
-                    {linked && (
-                      <>
-                        <div className="h-20 w-full overflow-hidden rounded-2xl shadow-lg sm:h-24">
-                          <ServiceLogo productId={linked.id} fillStage />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={(e) => addToCart(linked, { sourceEl: e.currentTarget })}
-                          className="mt-3 min-h-[40px] w-full truncate rounded-full bg-white/15 px-3 text-[11px] font-bold text-white backdrop-blur-xs transition-colors hover:bg-white hover:text-[#0B1E3D] sm:text-xs"
-                        >
-                          {isEn ? `Add ${linked.name}` : `Tambah ${linked.name}`}
-                        </button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </section>
-
-      {/* 5. Weekly Best Selling Items */}
-      <section className="mx-auto max-w-7xl px-3.5 py-8 sm:px-6 sm:py-10 lg:px-8">
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <h2 className="text-xl font-extrabold tracking-tight text-[#0B1E3D] sm:text-[26px]">
-            {isEn ? 'Best Sellers This Week' : 'Terlaris Minggu Ini'}
-          </h2>
-          <a
-            href="#katalog-lengkap"
-            className="inline-flex min-h-[40px] shrink-0 items-center gap-1 whitespace-nowrap text-xs font-bold text-[#E11D48] hover:text-[#BE123C] sm:text-sm"
-          >
-            {isEn ? 'View all' : 'Lihat semua'}
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </a>
-        </div>
-
-        <div
-          role="tablist"
-          aria-label={isEn ? 'Filter best selling category' : 'Filter kategori terlaris'}
-          className="no-scrollbar mb-5 flex items-center gap-2 overflow-x-auto pb-1"
-        >
-          {(['ALL', 'AI Tools', 'Design & Creative', 'Entertainment'] as const).map((tab) => {
-            const active = bestSellerTab === tab
-            return (
-              <button
-                key={tab}
-                role="tab"
-                aria-selected={active}
-                type="button"
-                onClick={() => setBestSellerTab(tab)}
-                className="relative min-h-[38px] shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-bold transition-colors sm:text-[13px]"
-              >
-                {active && (
-                  <motion.span
-                    layoutId="best-seller-tab-pill"
-                    transition={{ type: 'spring', stiffness: 400, damping: 30 }}
-                    className="absolute inset-0 rounded-full bg-[#0F3D91]"
-                  />
-                )}
-                <span className={`relative z-10 ${active ? 'text-white' : 'text-[#52637A] hover:text-[#0B1E3D]'}`}>
-                  {tab === 'ALL' ? (isEn ? 'All' : 'Semua') : tab}
-                </span>
-              </button>
-            )
-          })}
-        </div>
-
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={bestSellerTab}
-            initial={{ opacity: 0, y: 8 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2 }}
-            className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5"
-          >
-            {bestSellerProducts.map((product) => (
-              <SubscriptionCard
-                key={product.id}
-                product={product}
-                onInspect={onInspectProduct}
-              />
-            ))}
-          </motion.div>
-        </AnimatePresence>
-      </section>
-
-      {/* 6. Full-Width Feature Banner */}
-      <section className="mx-auto max-w-7xl px-3.5 py-6 sm:px-6 sm:py-8 lg:px-8">
-        <div className="relative overflow-hidden rounded-3xl bg-[#6B1248] px-6 py-8 text-white sm:px-10 sm:py-11 lg:px-14">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -bottom-20 h-72 w-72 rounded-full bg-[#F472B6]/20 blur-3xl"
-          />
-          <div className="relative z-10 grid grid-cols-1 items-center gap-7 lg:grid-cols-12">
-            <div className="lg:col-span-7">
-              <h2 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-3xl lg:text-4xl">
-                {isEn
-                  ? 'Upgrade Your AI & Creative Stack Without Credit Card Hassle!'
-                  : 'Upgrade Semua Tools AI & Kreatifmu Tanpa Ribet Kartu Kredit!'}
-              </h2>
-              <p className="mt-3 max-w-xl text-xs leading-relaxed text-pink-100/90 sm:text-sm">
-                {isEn
-                  ? 'Pick your favorite AI, design, or streaming apps, choose your own email or a managed account, and your order is processed right away.'
-                  : 'Cukup pilih layanan AI, desain, atau streaming favoritmu, tentukan pakai email sendiri atau dibuatkan akun baru, lalu pesanan langsung diproses.'}
-              </p>
-              <div className="mt-6 flex flex-wrap items-center gap-3">
-                <a
-                  href="#katalog-lengkap"
-                  className="inline-flex min-h-[44px] items-center rounded-full bg-white px-6 text-xs font-extrabold text-[#6B1248] transition-colors hover:bg-pink-50 sm:text-sm"
-                >
-                  {isEn ? 'Explore Catalog' : 'Jelajahi Katalog'}
-                </a>
-                <a
-                  href="#flash-deal"
-                  className="inline-flex min-h-[44px] items-center rounded-full border border-white/30 bg-white/10 px-6 text-xs font-bold text-white transition-colors hover:bg-white/20 sm:text-sm"
-                >
-                  {isEn ? 'See AI Plan Deals' : 'Cek Promo Paket AI'}
-                </a>
-              </div>
-            </div>
-
-            <div className="grid grid-cols-3 gap-2.5 sm:gap-3 lg:col-span-5">
-              {['claude-pro-1m', 'chatgpt-plus-1m', 'gemini-pro-1m', 'cursor-pro-1m', 'canva-pro-1m', 'netflix-4k-1m'].map(
-                (id) => (
-                  <div
-                    key={id}
-                    className="h-18 overflow-hidden rounded-2xl border border-white/15 bg-white shadow-lg sm:h-22"
-                  >
-                    <ServiceLogo productId={id} fillStage />
-                  </div>
-                ),
-              )}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 7. 2-Column Side-by-Side Promo Cards */}
-      <section className="mx-auto max-w-7xl px-3.5 py-4 sm:px-6 sm:py-6 lg:px-8">
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-          <div className="relative flex items-center justify-between gap-4 overflow-hidden rounded-3xl bg-[#0D47A1] p-6 text-white sm:p-8">
-            <div className="relative z-10 max-w-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-sky-100">
-                <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />
-                {isEn ? 'Real-Time Stock' : 'Stok Real-Time'}
-              </span>
-              <h3 className="mt-3 text-xl font-extrabold leading-snug sm:text-2xl">
-                {isEn
-                  ? 'Order Single Plans or Bundles From One Cart'
-                  : 'Pesan Satuan atau Bundle dari Satu Keranjang Praktis'}
-              </h3>
-              <p className="mt-1.5 text-xs text-sky-100/90">
-                {isEn
-                  ? 'Mix AI, design, and entertainment plans together while our system checks slot availability automatically.'
-                  : 'Gabungkan layanan AI, desain, dan hiburan favoritmu, lalu sistem otomatis mengecek ketersediaan slot pesananmu.'}
-              </p>
-            </div>
-            <div className="hidden h-24 w-24 shrink-0 items-center justify-center rounded-3xl bg-white/15 text-[#7DD3FC] sm:flex">
-              <PackageCheck className="h-12 w-12" aria-hidden="true" />
-            </div>
-          </div>
-
-          <div className="relative flex items-center justify-between gap-4 overflow-hidden rounded-3xl bg-[#B45309] p-6 text-white sm:p-8">
-            <div className="relative z-10 max-w-xs">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-bold text-amber-100">
-                <Mail className="h-3.5 w-3.5" aria-hidden="true" />
-                {isEn ? 'Flexible Account Setup' : 'Opsi Akun Fleksibel'}
-              </span>
-              <h3 className="mt-3 text-xl font-extrabold leading-snug sm:text-2xl">
-                {isEn
-                  ? 'Use Your Own Email or Get a Ready Account'
-                  : 'Pakai Email Sendiri atau Dibuatkan Akun Siap Pakai'}
-              </h3>
-              <p className="mt-1.5 text-xs text-amber-100/90">
-                {isEn
-                  ? 'Choose direct activation on your personal email or receive a ready-to-login account via phone.'
-                  : 'Bebas pilih aktivasi langsung ke email pribadimu atau terima akun baru siap login lewat telepon.'}
-              </p>
-            </div>
-            <div className="hidden h-24 w-24 shrink-0 items-center justify-center rounded-3xl bg-white/15 text-amber-200 sm:flex">
-              <UserPlus className="h-12 w-12" aria-hidden="true" />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 8. All-Category Filterable Catalog */}
+      {/* 5. Complete Filterable Catalog */}
       <section
         id="katalog-lengkap"
         ref={catalogRef}
-        className="mx-auto max-w-7xl scroll-mt-28 px-3.5 py-8 sm:px-6 sm:py-10 lg:px-8"
+        className="mx-auto max-w-7xl scroll-mt-24 px-4 py-8 sm:px-6 sm:py-10 lg:px-8"
       >
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3 sm:mb-5">
+        <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 className="text-xl font-extrabold tracking-tight text-[#0B1E3D] sm:text-[26px]">
-              {isEn ? 'CoreBit / All Categories' : 'CoreBit / Semua Kategori'}
+            <p className="text-[11px] font-bold tracking-[0.12em] text-[#0F3D91] uppercase">
+              {isEn ? 'COMPLETE CATALOG' : 'KATALOG LENGKAP'}
+            </p>
+            <h2 className="font-display mt-1 text-2xl font-bold tracking-tight text-[#0B1E3D] uppercase sm:text-4xl">
+              {isEn ? 'ALL DIGITAL PRODUCTS IN ONE PLACE' : 'SEMUA PRODUK DIGITAL DALAM SATU TEMPAT'}
             </h2>
-            <p className="mt-1 text-xs text-[#64748B] sm:text-sm">
+            <p className="mt-1 text-xs text-[#4B607F]">
               {isEn
-                ? `Showing ${filteredCatalog.length} of ${SUBSCRIPTIONS.length} active subscription plans.`
-                : `Menampilkan ${filteredCatalog.length} dari ${SUBSCRIPTIONS.length} paket langganan aktif.`}
+                ? `Showing ${filteredCatalog.length} of ${products.length || SUBSCRIPTIONS.length} active plans.`
+                : `Menampilkan ${filteredCatalog.length} dari ${products.length || SUBSCRIPTIONS.length} paket aktif.`}
             </p>
           </div>
         </div>
 
-        {/* Pill Filter Bar */}
+        {/* Editorial Filter Bar */}
         <div className="mb-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="no-scrollbar flex items-center gap-2 overflow-x-auto pb-1 lg:flex-wrap lg:overflow-visible lg:pb-0">
             {(['ALL', 'AI Tools', 'Design & Creative', 'Entertainment'] as const).map((cat) => (
@@ -505,13 +297,13 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
                 key={cat}
                 type="button"
                 onClick={() => onSelectCategory(cat)}
-                className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-full px-4 text-xs font-bold transition-colors ${
+                className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-full border px-4 text-xs font-bold uppercase transition-colors ${
                   activeCategory === cat
-                    ? 'bg-[#0F3D91] text-white shadow-xs'
-                    : 'bg-white text-[#475569] shadow-[0_1px_4px_rgba(15,23,42,0.06)] hover:text-[#0F3D91]'
+                    ? 'border-[#0F3D91] bg-[#0F3D91] text-white'
+                    : 'border-[#0B1E3D]/14 bg-white text-[#4B607F] hover:border-[#0F3D91] hover:text-[#0F3D91]'
                 }`}
               >
-                {cat === 'ALL' ? (isEn ? 'All Categories' : 'Semua Kategori') : cat}
+                {cat === 'ALL' ? (isEn ? 'All' : 'Semua') : cat}
               </button>
             ))}
 
@@ -520,10 +312,10 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
                 key={access}
                 type="button"
                 onClick={() => setAccessFilter(access)}
-                className={`min-h-[40px] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition-colors ${
+                className={`min-h-[38px] shrink-0 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition-colors ${
                   accessFilter === access
-                    ? 'border-[#0F3D91] bg-[#E8F3FF] text-[#0F3D91]'
-                    : 'border-[#E2E8F0] bg-white text-[#475569] hover:border-[#7DD3FC]'
+                    ? 'border-[#0F3D91] bg-[#EAF2FD] text-[#0F3D91]'
+                    : 'border-[#0B1E3D]/12 bg-white text-[#4B607F] hover:border-[#0F3D91]'
                 }`}
               >
                 {access === 'ALL'
@@ -536,7 +328,7 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
           </div>
 
           <div className="flex shrink-0 items-center gap-2 self-end lg:self-auto">
-            <SlidersHorizontal className="h-4 w-4 text-[#64748B]" aria-hidden="true" />
+            <SlidersHorizontal className="h-4 w-4 text-[#5C5B55]" aria-hidden="true" />
             <label htmlFor="sort-catalog" className="sr-only">
               {isEn ? 'Sort catalog' : 'Urutkan katalog'}
             </label>
@@ -544,9 +336,9 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
               id="sort-catalog"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as 'POPULAR' | 'PRICE_ASC' | 'PRICE_DESC')}
-              className="min-h-[40px] rounded-full border border-[#E2E8F0] bg-white px-4 text-xs font-semibold text-[#0B1E3D]"
+              className="min-h-[38px] rounded-full border border-[#2B2B28]/16 bg-white px-4 text-xs font-semibold text-[#232320]"
             >
-              <option value="POPULAR">{isEn ? 'Featured Order' : 'Urutan Pilihan'}</option>
+              <option value="POPULAR">{isEn ? 'Most Relevant' : 'Paling Relevan'}</option>
               <option value="PRICE_ASC">{isEn ? 'Lowest Price' : 'Harga Termurah'}</option>
               <option value="PRICE_DESC">{isEn ? 'Highest Price' : 'Harga Tertinggi'}</option>
             </select>
@@ -554,16 +346,14 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
         </div>
 
         {filteredCatalog.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-3xl bg-white px-5 py-14 text-center shadow-[0_2px_10px_-4px_rgba(15,23,42,0.06)] sm:px-6">
-            <p className="text-base font-bold text-[#0B1E3D]">
-              {isEn
-                ? 'No subscription plans match this filter'
-                : 'Paket langganan tidak ditemukan untuk filter ini'}
+          <div className="flex flex-col items-center justify-center rounded-3xl border border-[#2B2B28]/14 bg-white px-5 py-14 text-center">
+            <p className="font-display text-base font-bold text-[#232320] uppercase">
+              {isEn ? 'No plans match this filter' : 'Paket langganan tidak ditemukan'}
             </p>
-            <p className="mt-1 max-w-md text-xs text-[#64748B] sm:text-sm">
+            <p className="mt-1 max-w-md text-xs text-[#5C5B55]">
               {isEn
-                ? 'Try clearing your search query or resetting filters to browse all 14 available subscription plans.'
-                : 'Coba hapus kata pencarian atau kembalikan filter ke semua kategori untuk melihat 14 paket langganan yang tersedia.'}
+                ? 'Try clearing your search or resetting filters to view all plans.'
+                : 'Coba hapus kata pencarian atau reset filter untuk melihat semua paket tersedia.'}
             </p>
             <button
               type="button"
@@ -571,14 +361,14 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
                 onSelectCategory('ALL')
                 setAccessFilter('ALL')
               }}
-              className="mt-5 inline-flex min-h-[44px] items-center gap-2 rounded-full bg-[#0F3D91] px-6 text-sm font-bold text-white hover:bg-[#092966]"
+              className="mt-5 inline-flex min-h-[42px] items-center gap-2 rounded-full bg-[#232320] px-6 text-xs font-bold text-white hover:bg-[#3A3A35]"
             >
-              <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              <RotateCcw className="h-3.5 w-3.5 text-[#C6F91F]" aria-hidden="true" />
               {isEn ? 'Reset Filters' : 'Reset Filter'}
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4 xl:grid-cols-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {filteredCatalog.map((product) => (
               <SubscriptionCard
                 key={product.id}
@@ -590,49 +380,32 @@ export const StorefrontSections: React.FC<StorefrontSectionsProps> = ({
         )}
       </section>
 
-      {/* 9. Bottom Accent Band with 4 Arch Cards */}
-      <section
-        id="cara-aktif"
-        className="relative mt-8 overflow-hidden bg-[#BEE3FF] pt-12 text-[#08214D] sm:mt-12 sm:pt-16"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-30"
-          style={{
-            backgroundImage:
-              'repeating-linear-gradient(125deg, rgba(255,255,255,0.55) 0px, rgba(255,255,255,0.55) 2px, transparent 2px, transparent 140px)',
-          }}
-        />
-
-        <div className="relative z-10 mx-auto max-w-7xl px-3.5 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="text-2xl font-extrabold leading-tight tracking-tight sm:text-4xl">
-              {isEn
-                ? 'Reliable & Hassle-Free Subscriptions at CoreBit'
-                : 'Layanan Langganan Terbaik & Aman di CoreBit'}
-            </h2>
-            <p className="mt-3 text-xs leading-relaxed text-[#143B75] sm:text-sm">
-              {isEn
-                ? 'Pick single plans or saver bundles, activate on your own email or get a ready account in one simple platform.'
-                : 'Pilih paket satuan atau bundle hemat, pakai email sendiri atau dibuatkan akun baru siap pakai dalam satu platform praktis.'}
+      {/* 6. Signature CoreBit Royal Cobalt Editorial CTA Banner */}
+      <section className="mx-auto max-w-7xl px-4 pb-12 pt-4 sm:px-6 lg:px-8">
+        <div className="relative overflow-hidden rounded-[28px] bg-[#0F3D91] px-6 py-10 text-white sm:px-12 sm:py-14">
+          <div className="relative z-10 max-w-2xl">
+            <p className="text-[11px] font-bold tracking-[0.14em] text-[#7DD3FC] uppercase">
+              {isEn ? 'START TODAY' : 'MULAI HARI INI'}
             </p>
-          </div>
-
-          <div className="mt-10 grid grid-cols-1 gap-4 sm:mt-12 sm:grid-cols-2 lg:grid-cols-4">
-            {whyCards.map((item) => (
-              <div
-                key={item.title}
-                className="flex min-h-[240px] flex-col justify-between rounded-t-[64px] bg-[#0B285C] px-6 pb-8 pt-10 text-white shadow-lg sm:min-h-[270px] sm:rounded-t-[84px] sm:px-7 sm:pt-12"
+            <h2 className="font-display mt-3 text-3xl font-bold leading-[1.06] tracking-tight uppercase sm:text-5xl">
+              {isEn
+                ? 'UPGRADE YOUR PRODUCTIVITY WITH TRUSTED PREMIUM ACCOUNTS'
+                : 'UPGRADE PRODUKTIVITASMU DENGAN AKUN PREMIUM TERPERCAYA'}
+            </h2>
+            <p className="mt-3 max-w-lg text-sm leading-relaxed text-sky-100">
+              {isEn
+                ? 'Thousands of creators and professionals trust CoreBit for fast, guaranteed digital subscriptions.'
+                : 'Ribuan kreator dan profesional mempercayakan kebutuhan langganan digital mereka pada CoreBit. Giliranmu sekarang.'}
+            </p>
+            <div className="mt-7">
+              <a
+                href="#katalog-lengkap"
+                className="inline-flex min-h-[46px] items-center gap-2 rounded-full bg-[#7DD3FC] px-7 text-xs font-extrabold text-[#071A38] transition-colors hover:bg-[#BAE6FD]"
               >
-                <div>
-                  <h3 className="text-lg font-extrabold leading-snug tracking-tight">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-sky-100/80">{item.desc}</p>
-                </div>
-                <div className="mt-6 flex justify-end opacity-95">{item.icon}</div>
-              </div>
-            ))}
+                {isEn ? 'Explore Catalog' : 'Jelajahi Katalog'}
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </a>
+            </div>
           </div>
         </div>
       </section>

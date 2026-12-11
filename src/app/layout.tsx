@@ -1,12 +1,12 @@
 import type { Metadata, Viewport } from 'next'
-import { JetBrains_Mono, Plus_Jakarta_Sans } from 'next/font/google'
+import { Inter, JetBrains_Mono } from 'next/font/google'
 import './globals.css'
 import { StoreProvider } from '@/context/StoreContext'
 
-const jakarta = Plus_Jakarta_Sans({
+const inter = Inter({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
-  variable: '--font-jakarta',
+  weight: ['400', '500', '600', '700'],
+  variable: '--font-sans',
   display: 'swap',
 })
 
@@ -18,9 +18,9 @@ const jetbrainsMono = JetBrains_Mono({
 })
 
 export const metadata: Metadata = {
-  title: 'CoreBit | Toko Langganan AI, Desain & Streaming Instan',
+  title: 'CoreBit | Marketplace Produk Digital & Langganan AI Premium',
   description:
-    'Beli langganan Claude Pro, ChatGPT Plus, Gemini Pro, Cursor Pro, Canva Pro, hingga Netflix dengan pilihan pakai email sendiri atau dibuatkan akun baru.',
+    'Akses AI & software premium harga terbaik — Claude Pro, ChatGPT Plus, Gemini Pro, Cursor Pro, Canva Pro, Netflix 4K, YouTube & Spotify dengan proses instan dan garansi penuh.',
 }
 
 export const viewport: Viewport = {
@@ -33,11 +33,19 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html
       lang="id"
       suppressHydrationWarning
-      className={`${jakarta.variable} ${jetbrainsMono.variable}`}
+      className={`${inter.variable} ${jetbrainsMono.variable}`}
     >
+      <head>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
+        <link
+          href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body
         suppressHydrationWarning
-        className="min-h-screen bg-[#F7F8FA] text-[#0B1E3D]"
+        className="min-h-screen bg-[#F2F6FC] text-[#0B1E3D]"
       >
         <StoreProvider>{children}</StoreProvider>
       </body>

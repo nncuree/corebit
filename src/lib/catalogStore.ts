@@ -12,7 +12,12 @@ import { setProductStock } from '@/lib/stockStore'
 const globalForCatalog = globalThis as unknown as {
   __corebitProducts?: SubscriptionProduct[]
   __corebitProductsLoaded?: boolean
+  __corebitProductsSig?: string
 }
+
+const DEFAULT_CATALOG_SIG = SUBSCRIPTIONS.map(
+  (p) => `${p.id}:${p.price}:${p.originalPrice}:${p.durationLabel}`,
+).join('|')
 
 function getProductsFilePath(): string {
   const dir = process.env.VERCEL
@@ -30,14 +35,20 @@ function cloneDefaultProducts(): SubscriptionProduct[] {
 }
 
 function ensureProducts(): SubscriptionProduct[] {
-  if (!globalForCatalog.__corebitProducts) {
+  const filePath = getProductsFilePath()
+  const hasPersistedFile = fs.existsSync(filePath)
+
+  if (
+    !globalForCatalog.__corebitProducts ||
+    (!hasPersistedFile && globalForCatalog.__corebitProductsSig !== DEFAULT_CATALOG_SIG)
+  ) {
     globalForCatalog.__corebitProducts = cloneDefaultProducts()
+    globalForCatalog.__corebitProductsSig = DEFAULT_CATALOG_SIG
   }
   if (!globalForCatalog.__corebitProductsLoaded) {
     globalForCatalog.__corebitProductsLoaded = true
     try {
-      const filePath = getProductsFilePath()
-      if (fs.existsSync(filePath)) {
+      if (hasPersistedFile) {
         const raw = fs.readFileSync(filePath, 'utf8')
         const parsed = JSON.parse(raw) as SubscriptionProduct[]
         if (Array.isArray(parsed) && parsed.length > 0) {

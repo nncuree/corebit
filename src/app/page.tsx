@@ -18,7 +18,7 @@ import { WalletModal } from '@/components/WalletModal'
 import { FlyToCartLayer } from '@/components/FlyToCartLayer'
 
 export default function HomePage() {
-  const { locale } = useStore()
+  const { locale, products } = useStore()
   const isEn = locale === 'en'
 
   const [searchQuery, setSearchQuery] = useState('')
@@ -31,7 +31,7 @@ export default function HomePage() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F7F8FA]">
+    <div className="flex min-h-screen flex-col bg-[#F2F6FC] text-[#0B1E3D]">
       <Navbar
         searchQuery={searchQuery}
         onSearchChange={(q) => {
@@ -60,77 +60,87 @@ export default function HomePage() {
         />
       </main>
 
-      {/* Clean, balanced white footer */}
-      <footer className="border-t border-[#E6EAF0] bg-white">
-        <div className="mx-auto max-w-7xl px-4 pb-8 pt-11 sm:px-6 sm:pt-14 lg:px-8">
+      {/* Clean Editorial Warm Footer */}
+      <footer className="border-t border-[#0B1E3D]/12 bg-white">
+        <div className="mx-auto max-w-7xl px-4 pb-8 pt-12 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 gap-9 lg:grid-cols-12 lg:gap-10">
-            {/* Brand Summary */}
-            <div className="lg:col-span-4">
+            <div className="lg:col-span-5">
               <a
                 href="#top"
                 onClick={() => setActiveCategory('ALL')}
                 className="inline-flex items-center gap-2.5"
               >
                 <CoreBitLogo variant="on-light" className="h-9 w-9 shrink-0 shadow-xs" />
-                <span className="text-lg font-extrabold tracking-tight text-[#0B1E3D]">
-                  CoreBit
+                <span className="font-display text-lg font-bold tracking-tight text-[#0B1E3D] uppercase">
+                  Core<span className="text-[#0F3D91]">Bit</span>
                 </span>
               </a>
-              <p className="mt-3 max-w-xs text-[13px] leading-relaxed text-[#52637A]">
+              <p className="mt-3 max-w-sm text-xs leading-relaxed text-[#4B607F]">
                 {isEn
-                  ? 'Digital subscription storefront for AI Tools, Design & Creative, and Entertainment in one simple place.'
-                  : 'Toko langganan digital untuk AI Tools, Design & Creative, dan Entertainment dalam satu tempat yang praktis.'}
+                  ? 'Premium digital subscription marketplace — verified AI tools, creative software, and streaming accounts with full warranty.'
+                  : 'Marketplace produk digital premium — akun AI, software kreatif, dan streaming terverifikasi dengan garansi penuh dan proses cepat.'}
               </p>
+              <div className="mt-4">
+                <button
+                  type="button"
+                  onClick={scrollToCatalog}
+                  className="inline-flex min-h-[38px] items-center rounded-full bg-[#0F3D91] px-5 text-xs font-bold text-white transition-colors hover:bg-[#092966]"
+                >
+                  {isEn ? 'Start Shopping' : 'Mulai Belanja'}
+                </button>
+              </div>
             </div>
 
-            {/* 4 Evenly-Aligned Link Columns */}
-            <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-4 lg:col-span-8">
+            <div className="grid grid-cols-2 gap-x-6 gap-y-8 sm:grid-cols-3 lg:col-span-7">
               <div>
-                <h3 className="text-sm font-extrabold text-[#0B1E3D]">
-                  {isEn ? 'Categories' : 'Kategori'}
+                <h3 className="font-display text-xs font-bold tracking-wider text-[#232320] uppercase">
+                  {isEn ? 'Navigation' : 'Navigasi'}
                 </h3>
-                <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
-                  {(['AI Tools', 'Design & Creative', 'Entertainment'] as const).map((cat) => (
-                    <li key={cat}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveCategory(cat)
-                          scrollToCatalog()
-                        }}
-                        className="transition-colors hover:text-[#0F3D91]"
-                      >
-                        {cat}
-                      </button>
-                    </li>
-                  ))}
+                <ul className="mt-3.5 space-y-2.5 text-xs text-[#5C5B55]">
                   <li>
-                    <a href="#paket-bundle" className="transition-colors hover:text-[#0F3D91]">
-                      {isEn ? 'Bundle Packs' : 'Paket Bundle'}
+                    <a href="#top" className="transition-colors hover:text-[#4F46E5]">
+                      {isEn ? 'Home' : 'Beranda'}
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#katalog-lengkap" className="transition-colors hover:text-[#4F46E5]">
+                      {isEn ? 'Catalog' : 'Toko'}
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#flash-deal" className="transition-colors hover:text-[#4F46E5]">
+                      Flash Sale
+                    </a>
+                  </li>
+                  <li>
+                    <a href="#paket-bundle" className="transition-colors hover:text-[#4F46E5]">
+                      {isEn ? 'Bundles' : 'Bundle'}
                     </a>
                   </li>
                 </ul>
               </div>
 
               <div>
-                <h3 className="text-sm font-extrabold text-[#0B1E3D]">
+                <h3 className="font-display text-xs font-bold tracking-wider text-[#232320] uppercase">
                   {isEn ? 'Popular' : 'Populer'}
                 </h3>
-                <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
+                <ul className="mt-3.5 space-y-2.5 text-xs text-[#5C5B55]">
                   {[
+                    ['gemini-pro-1m', 'Gemini AI Pro'],
                     ['claude-pro-1m', 'Claude Pro'],
                     ['chatgpt-plus-1m', 'ChatGPT Plus'],
-                    ['gemini-pro-1m', 'Gemini AI Pro'],
-                    ['canva-pro-1m', 'Canva Pro'],
+                    ['netflix-4k-1m', 'Netflix Premium 4K'],
                   ].map(([id, label]) => (
                     <li key={id}>
                       <button
                         type="button"
                         onClick={() => {
-                          const found = SUBSCRIPTIONS.find((p) => p.id === id)
+                          const found = (products.length ? products : SUBSCRIPTIONS).find(
+                            (p) => p.id === id,
+                          )
                           if (found) setInspectedProduct(found)
                         }}
-                        className="transition-colors hover:text-[#0F3D91]"
+                        className="transition-colors hover:text-[#4F46E5]"
                       >
                         {label}
                       </button>
@@ -140,51 +150,15 @@ export default function HomePage() {
               </div>
 
               <div>
-                <h3 className="text-sm font-extrabold text-[#0B1E3D]">
-                  {isEn ? 'Services' : 'Layanan'}
+                <h3 className="font-display text-xs font-bold tracking-wider text-[#232320] uppercase">
+                  {isEn ? 'Payment & Support' : 'Pembayaran & Bantuan'}
                 </h3>
-                <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
+                <ul className="mt-3.5 space-y-2.5 text-xs text-[#5C5B55]">
+                  <li>QRIS Instan (IDR)</li>
+                  <li>BNB Chain (USDT · BEP-20)</li>
                   <li>
-                    <a href="#katalog-lengkap" className="transition-colors hover:text-[#0F3D91]">
-                      {isEn ? 'Use Own Email' : 'Pakai Email Sendiri'}
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#katalog-lengkap" className="transition-colors hover:text-[#0F3D91]">
-                      {isEn ? 'Managed New Account' : 'Dibuatkan Akun Baru'}
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#cara-aktif" className="transition-colors hover:text-[#0F3D91]">
-                      {isEn ? 'Auto Stock Check' : 'Cek Stok Otomatis'}
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#flash-deal" className="transition-colors hover:text-[#0F3D91]">
-                      {isEn ? 'AI Plan Deals' : 'Promo Paket AI'}
-                    </a>
-                  </li>
-                </ul>
-              </div>
-
-              <div>
-                <h3 className="text-sm font-extrabold text-[#0B1E3D]">
-                  {isEn ? 'Store Info' : 'Info Toko'}
-                </h3>
-                <ul className="mt-3.5 space-y-2.5 text-[13px] text-[#52637A]">
-                  <li>
-                    <a href="#top" className="transition-colors hover:text-[#0F3D91]">
-                      {isEn ? 'Home' : 'Beranda'}
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#katalog-lengkap" className="transition-colors hover:text-[#0F3D91]">
-                      {isEn ? 'Full Catalog' : 'Katalog Lengkap'}
-                    </a>
-                  </li>
-                  <li>
-                    <a href="#cara-aktif" className="transition-colors hover:text-[#0F3D91]">
-                      {isEn ? 'Why CoreBit' : 'Keunggulan'}
+                    <a href="#cara-aktif" className="transition-colors hover:text-[#4F46E5]">
+                      {isEn ? 'Warranty & Info' : 'Garansi & Cara Order'}
                     </a>
                   </li>
                 </ul>
@@ -192,10 +166,9 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Clean Bottom Bar */}
-          <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-[#E6EAF0] pt-5 pb-[env(safe-area-inset-bottom)] text-xs text-[#64748B] sm:flex-row sm:items-center">
-            <p className="font-medium text-[#475569]">CoreBit Digital Products</p>
-            <p>© 2026 CoreBit</p>
+          <div className="mt-10 flex flex-col items-start justify-between gap-2 border-t border-[#2B2B28]/10 pt-5 pb-[env(safe-area-inset-bottom)] text-xs text-[#5C5B55] sm:flex-row sm:items-center">
+            <p>© 2026 CoreBit. {isEn ? 'All rights reserved.' : 'Seluruh hak cipta dilindungi.'}</p>
+            <p>{isEn ? 'Built for creators & digital professionals.' : 'Dibuat untuk kreator & profesional digital.'}</p>
           </div>
         </div>
       </footer>

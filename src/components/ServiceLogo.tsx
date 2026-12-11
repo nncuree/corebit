@@ -30,7 +30,7 @@ const SimpleIconTile: React.FC<{
 }> = ({ path, color, bg, className, fillStage }) => (
   <span
     className={`inline-flex items-center justify-center overflow-hidden ${
-      fillStage ? 'h-full w-full p-4' : `rounded-[24%] p-[10%] ${className}`
+      fillStage ? 'h-full w-full p-4' : `rounded-[24%] p-1.5 ${className}`
     }`}
     style={{ backgroundColor: bg }}
     aria-hidden="true"
@@ -52,12 +52,14 @@ export const ServiceLogo: React.FC<ServiceLogoProps> = ({
 }) => {
   const wrapClass = fillStage
     ? 'inline-flex h-full w-full items-center justify-center overflow-hidden p-3'
-    : `inline-flex items-center justify-center overflow-hidden rounded-[24%] p-[10%] ${className}`
+    : `inline-flex items-center justify-center overflow-hidden rounded-[24%] p-1.5 ${className}`
 
   const iconClass = fillStage ? 'h-[82%] w-[82%] max-h-full max-w-full' : 'h-full w-full'
 
   switch (productId) {
     case 'claude-pro-1m':
+    case 'claude-max-5x-1m':
+    case 'claude-max-20x-1m':
       return (
         <span className={wrapClass} style={{ backgroundColor: '#FCE9DE' }} aria-hidden="true">
           <Claude.Color className={iconClass} size="100%" />
@@ -65,6 +67,7 @@ export const ServiceLogo: React.FC<ServiceLogoProps> = ({
       )
 
     case 'chatgpt-plus-1m':
+    case 'chatgpt-pro-1m':
       return (
         <span className={wrapClass} style={{ backgroundColor: '#DFF7F0' }} aria-hidden="true">
           <OpenAI className={iconClass} size="100%" color="#0D9488" />
@@ -72,6 +75,11 @@ export const ServiceLogo: React.FC<ServiceLogoProps> = ({
       )
 
     case 'gemini-pro-1m':
+    case 'gemini-pro-head-18m':
+    case 'gemini-ultra-5x-6m':
+    case 'gemini-ultra-20x-3m':
+    case 'gemini-ultra-20x-24m':
+    case 'google-ai-pro-12m':
       return (
         <span className={wrapClass} style={{ backgroundColor: '#E4EEFF' }} aria-hidden="true">
           <Gemini.Color className={iconClass} size="100%" />
@@ -221,6 +229,92 @@ export const ServiceLogo: React.FC<ServiceLogoProps> = ({
           </svg>
         </span>
       )
+
+    case 'higgsfield-pro-1m':
+      return (
+        <span
+          className={`inline-flex items-center justify-center overflow-hidden ${
+            fillStage ? 'h-full w-full' : `rounded-[24%] ${className}`
+          }`}
+          style={{ backgroundColor: '#D4FF00' }}
+          aria-hidden="true"
+        >
+          <img
+            src="/images/logo-higgsfield.png"
+            alt="Higgsfield"
+            className="h-full w-full object-cover"
+          />
+        </span>
+      )
+
+    case 'kiro-ai-pro-1m':
+    case 'qoder-pro-1m':
+    case 'leonardo-ai-pro-1m':
+    case 'icloud-1tb-1y':
+    case 'alight-motion-1y':
+    case 'prime-video-30d':
+    case 'viu-prem-1y': {
+      const logoMap: Record<
+        string,
+        { src: string; alt: string; bg: string; pad?: string }
+      > = {
+        'kiro-ai-pro-1m': {
+          src: '/images/logo-kiro.png',
+          alt: 'Kiro AI',
+          bg: '#8B46FF',
+        },
+        'qoder-pro-1m': {
+          src: '/images/logo-qoder.png',
+          alt: 'Qoder',
+          bg: '#F4F4F5',
+        },
+        'leonardo-ai-pro-1m': {
+          src: '/images/logo-leonardo.png',
+          alt: 'Leonardo AI',
+          bg: '#000000',
+          pad: 'p-1',
+        },
+        'icloud-1tb-1y': {
+          src: '/images/logo-icloud.png',
+          alt: 'iCloud',
+          bg: '#FFFFFF',
+          pad: 'p-1',
+        },
+        'alight-motion-1y': {
+          src: '/images/logo-alightmotion.png',
+          alt: 'Alight Motion',
+          bg: '#FFFFFF',
+          pad: 'p-1.5',
+        },
+        'prime-video-30d': {
+          src: '/images/logo-primevideo.png',
+          alt: 'Prime Video',
+          bg: '#0079FF',
+        },
+        'viu-prem-1y': {
+          src: '/images/logo-viu.png',
+          alt: 'Viu Premium',
+          bg: '#141414',
+          pad: 'p-1.5',
+        },
+      }
+      const item = logoMap[productId]
+      return (
+        <span
+          className={`inline-flex items-center justify-center overflow-hidden ${
+            fillStage ? 'h-full w-full p-4' : `rounded-[24%] ${item.pad ?? ''} ${className}`
+          }`}
+          style={{ backgroundColor: item.bg }}
+          aria-hidden="true"
+        >
+          <img
+            src={item.src}
+            alt={item.alt}
+            className="h-full w-full object-contain"
+          />
+        </span>
+      )
+    }
 
     default:
       return (

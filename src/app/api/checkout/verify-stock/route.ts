@@ -223,10 +223,21 @@ export async function POST(request: Request) {
       })
     }
 
-    // Save QRIS / BNB Chain order as PENDING_ADMIN so admin manually reviews payment proof before confirming
+    // Auto-confirm QRIS / BNB Chain order immediately after proof upload (no manual admin wait)
+    const verification = verifyAndReserveStock(safeOrderRef, sanitizedItems)
+    if (proofMeta) {
+      verification.proof = {
+        id: proofMeta.id,
+        fileName: proofMeta.fileName,
+        sizeBytes: proofMeta.sizeBytes,
+        ...(proofMeta.referenceNote ? { referenceNote: proofMeta.referenceNote } : {}),
+      }
+    }
+    const status = verification.overallStatus === 'OUT_OF_STOCK' ? 'REJECTED_TO_BALANCE' : 'APPROVED'
+
     createOrderRecord({
       orderRef: safeOrderRef,
-      status: 'PENDING_ADMIN',
+      status,
       customerName,
       customerEmail: customerEmail || undefined,
       customerWhatsapp,
@@ -237,11 +248,14 @@ export async function POST(request: Request) {
       totalAmount,
       items: sanitizedItems,
       proof: proofMeta,
+      stockResult: verification,
+      failureReason: verification.failureReason,
     })
 
     return NextResponse.json({
       orderRef: safeOrderRef,
-      status: 'PENDING_ADMIN',
+      status,
+      stockResult: verification,
     })
   } catch {
     return NextResponse.json(
