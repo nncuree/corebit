@@ -1,9 +1,8 @@
 'use client'
 
 import React from 'react'
-import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { Globe, LogIn, Search, ShoppingBag, User, Wallet, X } from 'lucide-react'
+import { Globe, Search, ShoppingBag, Wallet, X } from 'lucide-react'
 import { formatPrice } from '@/lib/i18n'
 import { useStore } from '@/context/StoreContext'
 import { CoreBitLogo } from './CoreBitLogo'
@@ -31,8 +30,6 @@ export const Navbar: React.FC<NavbarProps> = ({
     walletBalance,
     walletBumpKey,
     setWalletModalOpen,
-    user,
-    orderHistory,
   } = useStore()
 
   const isEn = locale === 'en'
@@ -84,26 +81,15 @@ export const Navbar: React.FC<NavbarProps> = ({
                 HOT
               </span>
             </a>
-            <Link
-              href="/reseller"
+            <a
+              href="#paket-bundle"
               className="min-h-[38px] inline-flex items-center rounded-full px-3 text-xs font-semibold text-[#4B607F] transition-colors hover:bg-[#0F3D91]/8 hover:text-[#0F3D91]"
             >
-              {isEn ? 'Reseller' : 'Daftar Reseller'}
-            </Link>
-            <Link
-              href="/orders"
-              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#4B607F] transition-colors hover:bg-[#0F3D91]/8 hover:text-[#0F3D91]"
-            >
-              <span>{isEn ? 'Orders' : 'Pesanan'}</span>
-              {orderHistory.length > 0 && (
-                <span className="font-mono-num rounded-full bg-[#E0F2FE] px-1.5 py-0.5 text-[10px] font-bold text-[#0F3D91]">
-                  {orderHistory.length}
-                </span>
-              )}
-            </Link>
+              {isEn ? 'Bundles' : 'Bundle'}
+            </a>
           </nav>
 
-          <div className="relative w-52 xl:w-64">
+          <div className="relative w-64 xl:w-72">
             <label htmlFor="desktop-search" className="sr-only">
               {isEn
                 ? 'Search AI, design, or streaming subscriptions'
@@ -213,25 +199,6 @@ export const Navbar: React.FC<NavbarProps> = ({
               {totalItems}
             </span>
           </motion.button>
-
-          <Link
-            href={user ? '/orders' : '/login'}
-            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0B1E3D] px-4 text-xs font-bold text-white transition-colors hover:bg-[#0F3D91]"
-          >
-            {user ? (
-              <>
-                <User className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
-                <span className="hidden max-w-[84px] truncate sm:inline">
-                  {user.name.split(' ')[0]}
-                </span>
-              </>
-            ) : (
-              <>
-                <LogIn className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
-                <span className="hidden sm:inline">{isEn ? 'Sign In' : 'Masuk'}</span>
-              </>
-            )}
-          </Link>
         </div>
       </div>
 
