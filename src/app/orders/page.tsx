@@ -212,23 +212,32 @@ export default function OrdersPage() {
                           {formatPrice(order.totalAmount, locale)}
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => void handleCopy(order.orderRef, receipt)}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#0B1E3D]/20 bg-[#F7FAFF] px-4 text-xs font-bold text-[#0B1E3D] hover:bg-[#EAF3FD]"
-                      >
-                        {copiedId === order.orderRef ? (
-                          <>
-                            <Check className="h-3.5 w-3.5 text-[#0F3D91]" aria-hidden="true" />
-                            {isEn ? 'Copied' : 'Tersalin'}
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="h-3.5 w-3.5" aria-hidden="true" />
-                            {isEn ? 'Copy Receipt' : 'Salin Resi'}
-                          </>
-                        )}
-                      </button>
+                      <div className="flex items-center gap-2">
+                        <Link
+                          href={`/orders/${encodeURIComponent(order.orderRef)}`}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full bg-[#0F3D91] px-4 text-xs font-bold text-white hover:bg-[#092966]"
+                        >
+                          {isEn ? 'Details' : 'Lihat Detail'}
+                          <ArrowUpRight className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopy(order.orderRef, receipt)}
+                          className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full border border-[#0B1E3D]/20 bg-[#F7FAFF] px-4 text-xs font-bold text-[#0B1E3D] hover:bg-[#EAF3FD]"
+                        >
+                          {copiedId === order.orderRef ? (
+                            <>
+                              <Check className="h-3.5 w-3.5 text-[#0F3D91]" aria-hidden="true" />
+                              {isEn ? 'Copied' : 'Tersalin'}
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                              {isEn ? 'Copy Receipt' : 'Salin Resi'}
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </div>
                   </article>
                 )

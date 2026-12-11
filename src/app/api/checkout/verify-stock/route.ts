@@ -91,48 +91,62 @@ export async function POST(request: Request) {
 
     let proofMeta: (PaymentProofMeta & { previewDataUrl?: string }) | undefined
 
+    const isCryptoWithTxHash = paymentMethod === 'CRYPTO' && referenceNote.length >= 10
+
     if (!isBalancePayment) {
-      if (!(proofEntry instanceof File) || proofEntry.size === 0) {
+      if (proofEntry instanceof File && proofEntry.size > 0) {
+        const mime = proofEntry.type.toLowerCase()
+        const ext = ALLOWED_MIME_EXT[mime]
+        if (!ext) {
+          return NextResponse.json(
+            { error: 'Format bukti harus gambar JPG, PNG, atau WEBP.' },
+            { status: 400 },
+          )
+        }
+
+        if (proofEntry.size > MAX_PROOF_BYTES) {
+          return NextResponse.json(
+            { error: 'Ukuran gambar bukti maksimal 5 MB.' },
+            { status: 400 },
+          )
+        }
+
+        const proofId = `PRF-${Date.now().toString().slice(-6)}`
+        const baseUploadsDir = process.env.VERCEL
+          ? path.join(os.tmpdir(), 'corebit-payment-proofs')
+          : path.join(process.cwd(), 'uploads', 'payment-proofs')
+        await mkdir(baseUploadsDir, { recursive: true })
+        const savedFileName = `${safeOrderRef}-${proofId}${ext}`
+        const buffer = Buffer.from(await proofEntry.arrayBuffer())
+        await writeFile(path.join(baseUploadsDir, savedFileName), buffer)
+
+        // Store inline data URL preview so admin panel displays proof cleanly locally & on Vercel
+        const previewDataUrl = `data:${mime};base64,${buffer.toString('base64')}`
+
+        proofMeta = {
+          id: proofId,
+          fileName: proofEntry.name || savedFileName,
+          sizeBytes: proofEntry.size,
+          ...(referenceNote ? { referenceNote } : {}),
+          previewDataUrl,
+        }
+      } else if (isCryptoWithTxHash) {
+        proofMeta = {
+          id: `TX-${Date.now().toString().slice(-6)}`,
+          fileName: `tx-hash-${cryptoNetwork || 'BEP20'}.txt`,
+          sizeBytes: referenceNote.length,
+          referenceNote,
+        }
+      } else {
         return NextResponse.json(
-          { error: 'Unggah screenshot bukti pembayaran terlebih dahulu.' },
+          {
+            error:
+              paymentMethod === 'CRYPTO'
+                ? 'Masukkan Tx Hash yang valid atau unggah screenshot bukti transfer.'
+                : 'Unggah screenshot bukti pembayaran terlebih dahulu.',
+          },
           { status: 400 },
         )
-      }
-
-      const mime = proofEntry.type.toLowerCase()
-      const ext = ALLOWED_MIME_EXT[mime]
-      if (!ext) {
-        return NextResponse.json(
-          { error: 'Format bukti harus gambar JPG, PNG, atau WEBP.' },
-          { status: 400 },
-        )
-      }
-
-      if (proofEntry.size > MAX_PROOF_BYTES) {
-        return NextResponse.json(
-          { error: 'Ukuran gambar bukti maksimal 5 MB.' },
-          { status: 400 },
-        )
-      }
-
-      const proofId = `PRF-${Date.now().toString().slice(-6)}`
-      const baseUploadsDir = process.env.VERCEL
-        ? path.join(os.tmpdir(), 'corebit-payment-proofs')
-        : path.join(process.cwd(), 'uploads', 'payment-proofs')
-      await mkdir(baseUploadsDir, { recursive: true })
-      const savedFileName = `${safeOrderRef}-${proofId}${ext}`
-      const buffer = Buffer.from(await proofEntry.arrayBuffer())
-      await writeFile(path.join(baseUploadsDir, savedFileName), buffer)
-
-      // Store inline data URL preview so admin panel displays proof cleanly locally & on Vercel
-      const previewDataUrl = `data:${mime};base64,${buffer.toString('base64')}`
-
-      proofMeta = {
-        id: proofId,
-        fileName: proofEntry.name || savedFileName,
-        sizeBytes: proofEntry.size,
-        ...(referenceNote ? { referenceNote } : {}),
-        previewDataUrl,
       }
     }
 
