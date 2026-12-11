@@ -19,6 +19,32 @@ import {
 } from '@/lib/i18n'
 
 const WALLET_STORAGE_KEY = 'corebit_wallet_v1'
+const USER_STORAGE_KEY = 'corebit_user_v1'
+const ACCOUNTS_STORAGE_KEY = 'corebit_accounts_v1'
+const ORDERS_STORAGE_KEY = 'corebit_orders_v1'
+
+export interface StoreUser {
+  name: string
+  email: string
+}
+
+export interface LocalOrderEntry {
+  orderRef: string
+  status: 'APPROVED' | 'REJECTED_TO_BALANCE'
+  customerEmail: string
+  accountMode: 'OWN_EMAIL' | 'MANAGED_ACCOUNT'
+  paymentMethod: 'QRIS' | 'CRYPTO' | 'BALANCE'
+  totalAmount: number
+  items: Array<{
+    productId: string
+    name: string
+    durationLabel: string
+    quantity: number
+    slotCodes?: string[]
+  }>
+  note?: string
+  createdAt: string
+}
 
 export interface CartItem {
   productId: string
@@ -98,6 +124,12 @@ interface StoreContextValue {
   applyStockSnapshot: (nextStock: Record<string, number>) => void
   toggleWishlist: (productId: string) => void
   applyPromoCode: (code: string) => { ok: boolean; message: string }
+  user: StoreUser | null
+  loginUser: (identifier: string, password: string) => { ok: boolean; message: string }
+  registerUser: (name: string, email: string, password: string) => { ok: boolean; message: string }
+  logoutUser: () => void
+  orderHistory: LocalOrderEntry[]
+  recordCompletedOrder: (entry: LocalOrderEntry) => void
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null)
@@ -120,6 +152,140 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   const [cartBumpKey, setCartBumpKey] = useState(0)
   const [flyParticles, setFlyParticles] = useState<FlyParticle[]>([])
   const cartButtonRef = useRef<HTMLButtonElement | null>(null)
+  const [user, setUser] = useState<StoreUser | null>(null)
+  const [orderHistory, setOrderHistory] = useState<LocalOrderEntry[]>([])
+
+  // Hydrate user session & order history from localStorage
+  useEffect(() => {
+    try {
+      const savedUser = window.localStorage.getItem(USER_STORAGE_KEY)
+      if (savedUser) {
+        const parsed = JSON.parse(savedUser) as StoreUser
+        if (parsed?.email) setUser(parsed)
+      }
+      const savedOrders = window.localStorage.getItem(ORDERS_STORAGE_KEY)
+      if (savedOrders) {
+        const parsedOrders = JSON.parse(savedOrders) as LocalOrderEntry[]
+        if (Array.isArray(parsedOrders)) setOrderHistory(parsedOrders)
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [])
+
+  const registerUser = useCallback(
+    (name: string, email: string, password: string): { ok: boolean; message: string } => {
+      const cleanName = name.trim()
+      const cleanEmail = email.trim().toLowerCase()
+      if (cleanName.length < 2) {
+        return {
+          ok: false,
+          message: locale === 'en' ? 'Name must be at least 2 characters.' : 'Nama minimal 2 karakter.',
+        }
+      }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+        return {
+          ok: false,
+          message: locale === 'en' ? 'Enter a valid email address.' : 'Masukkan alamat email yang valid.',
+        }
+      }
+      if (password.length < 6) {
+        return {
+          ok: false,
+          message: locale === 'en' ? 'Password must be at least 6 characters.' : 'Password minimal 6 karakter.',
+        }
+      }
+      try {
+        const raw = window.localStorage.getItem(ACCOUNTS_STORAGE_KEY)
+        const accounts = raw ? (JSON.parse(raw) as Array<{ name: string; email: string; password: string }>) : []
+        if (accounts.some((a) => a.email === cleanEmail)) {
+          return {
+            ok: false,
+            message:
+              locale === 'en'
+                ? 'Email is already registered. Please sign in.'
+                : 'Email sudah terdaftar. Silakan langsung masuk.',
+          }
+        }
+        accounts.push({ name: cleanName, email: cleanEmail, password })
+        window.localStorage.setItem(ACCOUNTS_STORAGE_KEY, JSON.stringify(accounts))
+        const nextUser: StoreUser = { name: cleanName, email: cleanEmail }
+        window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser))
+        setUser(nextUser)
+        return {
+          ok: true,
+          message: locale === 'en' ? 'Account created successfully.' : 'Akun berhasil dibuat.',
+        }
+      } catch {
+        return { ok: false, message: 'Gagal menyimpan sesi akun.' }
+      }
+    },
+    [locale],
+  )
+
+  const loginUser = useCallback(
+    (identifier: string, password: string): { ok: boolean; message: string } => {
+      const cleanId = identifier.trim().toLowerCase()
+      if (!cleanId || !password) {
+        return {
+          ok: false,
+          message:
+            locale === 'en'
+              ? 'Please enter email/username and password.'
+              : 'Masukkan email/username dan password terlebih dahulu.',
+        }
+      }
+      try {
+        const raw = window.localStorage.getItem(ACCOUNTS_STORAGE_KEY)
+        const accounts = raw ? (JSON.parse(raw) as Array<{ name: string; email: string; password: string }>) : []
+        const matched = accounts.find(
+          (a) =>
+            (a.email.toLowerCase() === cleanId || a.name.toLowerCase() === cleanId) &&
+            a.password === password,
+        )
+        if (!matched) {
+          return {
+            ok: false,
+            message:
+              locale === 'en'
+                ? 'Invalid email/username or password.'
+                : 'Email/username atau password tidak sesuai.',
+          }
+        }
+        const nextUser: StoreUser = { name: matched.name, email: matched.email }
+        window.localStorage.setItem(USER_STORAGE_KEY, JSON.stringify(nextUser))
+        setUser(nextUser)
+        return {
+          ok: true,
+          message: locale === 'en' ? 'Signed in successfully.' : 'Berhasil masuk ke akun.',
+        }
+      } catch {
+        return { ok: false, message: 'Gagal membaca sesi akun.' }
+      }
+    },
+    [locale],
+  )
+
+  const logoutUser = useCallback(() => {
+    setUser(null)
+    try {
+      window.localStorage.removeItem(USER_STORAGE_KEY)
+    } catch {
+      // Ignore storage error
+    }
+  }, [])
+
+  const recordCompletedOrder = useCallback((entry: LocalOrderEntry) => {
+    setOrderHistory((prev) => {
+      const deduped = [entry, ...prev.filter((o) => o.orderRef !== entry.orderRef)].slice(0, 50)
+      try {
+        window.localStorage.setItem(ORDERS_STORAGE_KEY, JSON.stringify(deduped))
+      } catch {
+        // Ignore storage error
+      }
+      return deduped
+    })
+  }, [])
 
   // Resolve initial language: explicit user choice -> country geo cookie -> browser/timezone
   useEffect(() => {
@@ -500,6 +666,12 @@ export const StoreProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     applyStockSnapshot,
     toggleWishlist,
     applyPromoCode,
+    user,
+    loginUser,
+    registerUser,
+    logoutUser,
+    orderHistory,
+    recordCompletedOrder,
   }
 
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>

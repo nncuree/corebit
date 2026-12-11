@@ -85,6 +85,8 @@ export const CheckoutModal: React.FC = () => {
     creditWallet,
     debitWallet,
     setWalletModalOpen,
+    user,
+    recordCompletedOrder,
   } = useStore()
 
   const isEn = locale === 'en'
@@ -133,6 +135,13 @@ export const CheckoutModal: React.FC = () => {
       }
     }
   }, [proofPreviewUrl])
+
+  useEffect(() => {
+    if (user?.email && !customerEmail) {
+      setCustomerEmail(user.email)
+      if (!customerName && user.name) setCustomerName(user.name)
+    }
+  }, [user, customerEmail, customerName])
 
   useEffect(() => {
     if (!checkoutOpen) return
@@ -312,6 +321,17 @@ export const CheckoutModal: React.FC = () => {
         setRefundedAmount(activeTotal)
         setPostRefundBalance(nextBal)
         setFailureMessage(reason)
+        recordCompletedOrder({
+          orderRef: activeOrderRef,
+          status: 'REJECTED_TO_BALANCE',
+          customerEmail: customerEmail.trim(),
+          accountMode,
+          paymentMethod: activeMethod,
+          totalAmount: activeTotal,
+          items: itemsPayload,
+          note: reason,
+          createdAt: new Date().toISOString(),
+        })
         clearCart()
         setStage('FAILED_TO_WALLET')
         return
@@ -349,6 +369,25 @@ export const CheckoutModal: React.FC = () => {
           setPostRefundBalance(nextBal)
         }
       }
+
+      recordCompletedOrder({
+        orderRef: activeOrderRef,
+        status: 'APPROVED',
+        customerEmail: customerEmail.trim(),
+        accountMode,
+        paymentMethod: activeMethod,
+        totalAmount: activeTotal,
+        items: itemsPayload.map((it) => {
+          const matched = payload.stockResult?.items.find(
+            (r) => r.productId === it.productId && r.durationLabel === it.durationLabel,
+          )
+          return {
+            ...it,
+            ...(matched?.slotCodes?.length ? { slotCodes: matched.slotCodes } : {}),
+          }
+        }),
+        createdAt: new Date().toISOString(),
+      })
 
       clearCart()
       setStage('SUCCESS')

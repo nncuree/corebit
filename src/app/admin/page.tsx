@@ -28,8 +28,9 @@ import {
 import { CoreBitLogo } from '@/components/CoreBitLogo'
 import { ServiceLogo } from '@/components/ServiceLogo'
 import type { OrderRecord } from '@/lib/orderStore'
+import type { ResellerApplication } from '@/lib/resellerStore'
 
-type AdminTab = 'PENDING' | 'ALL' | 'APPROVED' | 'REJECTED' | 'PRODUCTS' | 'STOCK'
+type AdminTab = 'PENDING' | 'ALL' | 'APPROVED' | 'REJECTED' | 'PRODUCTS' | 'STOCK' | 'RESELLERS'
 
 interface ProductFormState {
   id: string | null
@@ -119,6 +120,7 @@ export default function AdminDashboardPage() {
   const [searchQuery, setSearchQuery] = useState('')
   const [data, setData] = useState<AdminOrdersResponse | null>(null)
   const [products, setProducts] = useState<SubscriptionProduct[]>(SUBSCRIPTIONS)
+  const [resellers, setResellers] = useState<ResellerApplication[]>([])
   const [loadingOrders, setLoadingOrders] = useState(false)
   const [actionBusyRef, setActionBusyRef] = useState<string | null>(null)
   const [stockBusyId, setStockBusyId] = useState<string | null>(null)
@@ -135,9 +137,10 @@ export default function AdminDashboardPage() {
   const fetchAdminData = useCallback(async (silent = false) => {
     if (!silent) setLoadingOrders(true)
     try {
-      const [ordersRes, productsRes] = await Promise.all([
+      const [ordersRes, productsRes, resellersRes] = await Promise.all([
         fetch('/api/admin/orders', { cache: 'no-store' }),
         fetch('/api/admin/products', { cache: 'no-store' }),
+        fetch('/api/resellers', { cache: 'no-store' }),
       ])
       if (ordersRes.status === 401 || productsRes.status === 401) {
         setAuthenticated(false)
@@ -151,6 +154,12 @@ export default function AdminDashboardPage() {
         const pJson = (await productsRes.json()) as { products?: SubscriptionProduct[] }
         if (Array.isArray(pJson.products)) {
           setProducts(pJson.products)
+        }
+      }
+      if (resellersRes.ok) {
+        const rJson = (await resellersRes.json()) as { applications?: ResellerApplication[] }
+        if (Array.isArray(rJson.applications)) {
+          setResellers(rJson.applications)
         }
       }
     } catch {
@@ -616,6 +625,7 @@ export default function AdminDashboardPage() {
                 ['REJECTED', `Masuk Saldo (${summary.rejectedCount})`],
                 ['PRODUCTS', `Produk (${products.length})`],
                 ['STOCK', 'Stok'],
+                ['RESELLERS', `Reseller (${resellers.length})`],
               ] as const
             ).map(([id, label]) => (
               <button
@@ -659,8 +669,104 @@ export default function AdminDashboardPage() {
           ) : null}
         </div>
 
-        {/* Orders Table / Products CRUD / Stock Grid */}
-        {tab === 'PRODUCTS' ? (
+        {/* Orders Table / Products CRUD / Stock Grid / Resellers ACC */}
+        {tab === 'RESELLERS' ? (
+          <div className="space-y-3">
+            {resellers.length === 0 ? (
+              <div className="rounded-2xl border border-[#E6EAF0] bg-white p-8 text-center text-xs text-[#64748B]">
+                Belum ada pendaftaran reseller yang masuk.
+              </div>
+            ) : (
+              resellers.map((app) => (
+                <div
+                  key={app.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E6EAF0] bg-white p-4"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono-num text-xs font-extrabold text-[#0B1E3D]">
+                        #{app.id}
+                      </span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          app.status === 'APPROVED'
+                            ? 'bg-[#E0F2FE] text-[#0F3D91]'
+                            : app.status === 'REJECTED'
+                              ? 'bg-rose-100 text-rose-700'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {app.status === 'APPROVED'
+                          ? 'ACC / Aktif'
+                          : app.status === 'REJECTED'
+                            ? 'Ditolak'
+                            : 'Menunggu ACC'}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm font-bold text-[#0B1E3D]">
+                      {app.name} <span className="font-normal text-[#64748B]">({app.email})</span>
+                    </p>
+                    <p className="mt-0.5 text-xs text-[#475569]">
+                      Pencairan: {app.bankOrWallet} · a.n. {app.accountHolder}
+                      {app.usdtBnbAddress ? ` · USDT: ${app.usdtBnbAddress}` : ''}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-[#64748B]">Sosmed: {app.socialUrl}</p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={actionBusyRef === app.id || app.status === 'APPROVED'}
+                      onClick={async () => {
+                        setActionBusyRef(app.id)
+                        try {
+                          const res = await fetch('/api/resellers', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: app.id, status: 'APPROVED' }),
+                          })
+                          if (res.ok) {
+                            setActionFeedback(`Reseller #${app.id} (${app.name}) berhasil di-ACC.`)
+                            await fetchAdminData(true)
+                          }
+                        } finally {
+                          setActionBusyRef(null)
+                        }
+                      }}
+                      className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#0F3D91] px-3.5 text-xs font-bold text-white hover:bg-[#092966] disabled:opacity-40"
+                    >
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      ACC
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionBusyRef === app.id || app.status === 'REJECTED'}
+                      onClick={async () => {
+                        setActionBusyRef(app.id)
+                        try {
+                          const res = await fetch('/api/resellers', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: app.id, status: 'REJECTED' }),
+                          })
+                          if (res.ok) {
+                            setActionFeedback(`Reseller #${app.id} ditolak.`)
+                            await fetchAdminData(true)
+                          }
+                        } finally {
+                          setActionBusyRef(null)
+                        }
+                      }}
+                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-40"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      Tolak
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : tab === 'PRODUCTS' ? (
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {products.map((prod) => {
               const qty = typeof stock[prod.id] === 'number' ? stock[prod.id] : 0
