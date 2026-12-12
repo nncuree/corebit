@@ -29,8 +29,19 @@ import { CoreBitLogo } from '@/components/CoreBitLogo'
 import { ServiceLogo } from '@/components/ServiceLogo'
 import type { OrderRecord } from '@/lib/orderStore'
 import type { ResellerApplication } from '@/lib/resellerStore'
+import type { CouponRecord } from '@/lib/couponStore'
+import type { TopupRecord } from '@/lib/topupStore'
 
-type AdminTab = 'PENDING' | 'ALL' | 'APPROVED' | 'REJECTED' | 'PRODUCTS' | 'STOCK' | 'RESELLERS'
+type AdminTab =
+  | 'PENDING'
+  | 'ALL'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'PRODUCTS'
+  | 'STOCK'
+  | 'COUPONS'
+  | 'TOPUPS'
+  | 'RESELLERS'
 
 interface ProductFormState {
   id: string | null
@@ -121,6 +132,11 @@ export default function AdminDashboardPage() {
   const [data, setData] = useState<AdminOrdersResponse | null>(null)
   const [products, setProducts] = useState<SubscriptionProduct[]>(SUBSCRIPTIONS)
   const [resellers, setResellers] = useState<ResellerApplication[]>([])
+  const [coupons, setCoupons] = useState<CouponRecord[]>([])
+  const [topups, setTopups] = useState<TopupRecord[]>([])
+  const [newCouponCode, setNewCouponCode] = useState('')
+  const [newCouponPct, setNewCouponPct] = useState('10')
+  const [newCouponDesc, setNewCouponDesc] = useState('')
   const [loadingOrders, setLoadingOrders] = useState(false)
   const [actionBusyRef, setActionBusyRef] = useState<string | null>(null)
   const [stockBusyId, setStockBusyId] = useState<string | null>(null)
@@ -137,10 +153,12 @@ export default function AdminDashboardPage() {
   const fetchAdminData = useCallback(async (silent = false) => {
     if (!silent) setLoadingOrders(true)
     try {
-      const [ordersRes, productsRes, resellersRes] = await Promise.all([
+      const [ordersRes, productsRes, resellersRes, couponsRes, topupsRes] = await Promise.all([
         fetch('/api/admin/orders', { cache: 'no-store' }),
         fetch('/api/admin/products', { cache: 'no-store' }),
         fetch('/api/resellers', { cache: 'no-store' }),
+        fetch('/api/coupons', { cache: 'no-store' }),
+        fetch('/api/topups', { cache: 'no-store' }),
       ])
       if (ordersRes.status === 401 || productsRes.status === 401) {
         setAuthenticated(false)
@@ -160,6 +178,18 @@ export default function AdminDashboardPage() {
         const rJson = (await resellersRes.json()) as { applications?: ResellerApplication[] }
         if (Array.isArray(rJson.applications)) {
           setResellers(rJson.applications)
+        }
+      }
+      if (couponsRes.ok) {
+        const cJson = (await couponsRes.json()) as { coupons?: CouponRecord[] }
+        if (Array.isArray(cJson.coupons)) {
+          setCoupons(cJson.coupons)
+        }
+      }
+      if (topupsRes.ok) {
+        const tJson = (await topupsRes.json()) as { topups?: TopupRecord[] }
+        if (Array.isArray(tJson.topups)) {
+          setTopups(tJson.topups)
         }
       }
     } catch {
@@ -625,6 +655,8 @@ export default function AdminDashboardPage() {
                 ['REJECTED', `Masuk Saldo (${summary.rejectedCount})`],
                 ['PRODUCTS', `Produk (${products.length})`],
                 ['STOCK', 'Stok'],
+                ['COUPONS', `Kupon (${coupons.length})`],
+                ['TOPUPS', `Top Up (${topups.length})`],
                 ['RESELLERS', `Reseller (${resellers.length})`],
               ] as const
             ).map(([id, label]) => (
@@ -669,8 +701,181 @@ export default function AdminDashboardPage() {
           ) : null}
         </div>
 
-        {/* Orders Table / Products CRUD / Stock Grid / Resellers ACC */}
-        {tab === 'RESELLERS' ? (
+        {/* Orders Table / Products CRUD / Stock Grid / Coupons / Topups / Resellers ACC */}
+        {tab === 'COUPONS' ? (
+          <div className="space-y-4">
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault()
+                const res = await fetch('/api/coupons', {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    code: newCouponCode,
+                    discountPercent: Number(newCouponPct),
+                    description: newCouponDesc,
+                    active: true,
+                  }),
+                })
+                if (res.ok) {
+                  setActionFeedback(`Kupon ${newCouponCode.toUpperCase()} berhasil disimpan.`)
+                  setNewCouponCode('')
+                  setNewCouponDesc('')
+                  await fetchAdminData(true)
+                }
+              }}
+              className="grid grid-cols-1 gap-2.5 rounded-2xl border border-[#E6EAF0] bg-white p-4 sm:grid-cols-12"
+            >
+              <input
+                type="text"
+                required
+                placeholder="Kode (cth: PROMO20)"
+                value={newCouponCode}
+                onChange={(e) => setNewCouponCode(e.target.value.toUpperCase())}
+                className="h-10 rounded-xl border border-[#DCE8F8] px-3 text-xs font-bold uppercase sm:col-span-3"
+              />
+              <input
+                type="number"
+                required
+                min={1}
+                max={80}
+                placeholder="Diskon %"
+                value={newCouponPct}
+                onChange={(e) => setNewCouponPct(e.target.value)}
+                className="h-10 rounded-xl border border-[#DCE8F8] px-3 text-xs font-bold sm:col-span-2"
+              />
+              <input
+                type="text"
+                placeholder="Deskripsi singkat"
+                value={newCouponDesc}
+                onChange={(e) => setNewCouponDesc(e.target.value)}
+                className="h-10 rounded-xl border border-[#DCE8F8] px-3 text-xs sm:col-span-5"
+              />
+              <button
+                type="submit"
+                className="h-10 rounded-xl bg-[#0F3D91] px-4 text-xs font-bold text-white hover:bg-[#092966] sm:col-span-2"
+              >
+                + Tambah
+              </button>
+            </form>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {coupons.map((c) => (
+                <div
+                  key={c.code}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-[#E6EAF0] bg-white p-4"
+                >
+                  <div>
+                    <p className="font-mono-num text-sm font-extrabold text-[#0F3D91]">{c.code}</p>
+                    <p className="text-xs font-semibold text-[#0B1E3D]">Diskon {c.discountPercent}%</p>
+                    {c.description && <p className="text-[11px] text-[#64748B]">{c.description}</p>}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      await fetch(`/api/coupons?code=${encodeURIComponent(c.code)}`, {
+                        method: 'DELETE',
+                      })
+                      setActionFeedback(`Kupon ${c.code} dihapus.`)
+                      await fetchAdminData(true)
+                    }}
+                    className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : tab === 'TOPUPS' ? (
+          <div className="space-y-3">
+            {topups.length === 0 ? (
+              <div className="rounded-2xl border border-[#E6EAF0] bg-white p-8 text-center text-xs text-[#64748B]">
+                Belum ada permintaan top up saldo yang masuk.
+              </div>
+            ) : (
+              topups.map((t) => (
+                <div
+                  key={t.id}
+                  className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-[#E6EAF0] bg-white p-4"
+                >
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono-num text-xs font-extrabold text-[#0B1E3D]">#{t.id}</span>
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                          t.status === 'APPROVED'
+                            ? 'bg-[#E0F2FE] text-[#0F3D91]'
+                            : t.status === 'REJECTED'
+                              ? 'bg-rose-100 text-rose-700'
+                              : 'bg-amber-100 text-amber-800'
+                        }`}
+                      >
+                        {t.status}
+                      </span>
+                    </div>
+                    <p className="mt-1 text-sm font-bold text-[#0F3D91]">
+                      {formatRupiah(t.amount)}{' '}
+                      <span className="text-xs font-normal text-[#64748B]">({t.method})</span>
+                    </p>
+                    <p className="text-xs text-[#475569]">{t.email}</p>
+                    {t.note && <p className="text-[11px] text-[#64748B]">Ref: {t.note}</p>}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={actionBusyRef === t.id || t.status === 'APPROVED'}
+                      onClick={async () => {
+                        setActionBusyRef(t.id)
+                        try {
+                          const res = await fetch('/api/topups', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: t.id, status: 'APPROVED' }),
+                          })
+                          if (res.ok) {
+                            setActionFeedback(`Top Up #${t.id} berhasil di-ACC.`)
+                            await fetchAdminData(true)
+                          }
+                        } finally {
+                          setActionBusyRef(null)
+                        }
+                      }}
+                      className="inline-flex h-9 items-center gap-1 rounded-lg bg-[#0F3D91] px-3.5 text-xs font-bold text-white hover:bg-[#092966] disabled:opacity-40"
+                    >
+                      <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                      ACC
+                    </button>
+                    <button
+                      type="button"
+                      disabled={actionBusyRef === t.id || t.status === 'REJECTED'}
+                      onClick={async () => {
+                        setActionBusyRef(t.id)
+                        try {
+                          const res = await fetch('/api/topups', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ id: t.id, status: 'REJECTED' }),
+                          })
+                          if (res.ok) {
+                            setActionFeedback(`Top Up #${t.id} ditolak.`)
+                            await fetchAdminData(true)
+                          }
+                        } finally {
+                          setActionBusyRef(null)
+                        }
+                      }}
+                      className="inline-flex h-9 items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-3 text-xs font-bold text-rose-700 hover:bg-rose-100 disabled:opacity-40"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                      Tolak
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : tab === 'RESELLERS' ? (
           <div className="space-y-3">
             {resellers.length === 0 ? (
               <div className="rounded-2xl border border-[#E6EAF0] bg-white p-8 text-center text-xs text-[#64748B]">

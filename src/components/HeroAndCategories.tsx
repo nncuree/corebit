@@ -188,8 +188,6 @@ export const HeroAndCategories: React.FC<HeroAndCategoriesProps> = ({
         <span className="text-sky-100/85">
           {isEn ? 'FULL WARRANTY · INSTANT DELIVERY' : 'GARANSI PENUH · PROSES CEPAT'}
         </span>
-        <span className="hidden text-white/25 sm:inline">•</span>
-        <span className="text-[#7DD3FC]">QRIS &amp; BNB CHAIN (USDT)</span>
       </div>
 
       {/* Category Strip */}

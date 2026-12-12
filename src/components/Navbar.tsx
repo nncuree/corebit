@@ -1,8 +1,9 @@
 'use client'
 
 import React from 'react'
+import Link from 'next/link'
 import { motion } from 'framer-motion'
-import { Globe, Search, ShoppingBag, Wallet, X } from 'lucide-react'
+import { Globe, LogIn, Search, ShoppingBag, User, Wallet, X } from 'lucide-react'
 import { formatPrice } from '@/lib/i18n'
 import { useStore } from '@/context/StoreContext'
 import { CoreBitLogo } from './CoreBitLogo'
@@ -30,6 +31,7 @@ export const Navbar: React.FC<NavbarProps> = ({
     walletBalance,
     walletBumpKey,
     setWalletModalOpen,
+    user,
   } = useStore()
 
   const isEn = locale === 'en'
@@ -58,7 +60,7 @@ export const Navbar: React.FC<NavbarProps> = ({
             <a
               href="#top"
               onClick={() => onSelectCategory('ALL')}
-              className="min-h-[38px] inline-flex items-center rounded-full px-3 text-xs font-semibold text-[#0B1E3D] transition-colors hover:bg-[#0F3D91]/8"
+              className="min-h-[38px] inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold text-[#0B1E3D] transition-colors hover:bg-[#0F3D91]/8"
             >
               {isEn ? 'Home' : 'Beranda'}
             </a>
@@ -68,28 +70,25 @@ export const Navbar: React.FC<NavbarProps> = ({
                 onSelectCategory('ALL')
                 onOpenCatalogView()
               }}
-              className="min-h-[38px] inline-flex items-center rounded-full px-3 text-xs font-semibold text-[#4B607F] transition-colors hover:bg-[#0F3D91]/8 hover:text-[#0F3D91]"
+              className="min-h-[38px] inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold text-[#4B607F] transition-colors hover:bg-[#0F3D91]/8 hover:text-[#0F3D91]"
             >
               {isEn ? 'Catalog' : 'Toko'}
             </button>
             <a
               href="#flash-deal"
-              className="min-h-[38px] inline-flex items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-[#4B607F] transition-colors hover:bg-[#0F3D91]/8 hover:text-[#0F3D91]"
+              className="min-h-[38px] inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold text-[#4B607F] transition-colors hover:bg-[#0F3D91]/8 hover:text-[#0F3D91]"
             >
-              <span>Flash Sale</span>
-              <span className="rounded-full bg-[#38BDF8] px-1.5 py-0.5 text-[9px] font-extrabold tracking-wide text-[#071A38] uppercase">
-                HOT
-              </span>
+              Flash Sale
             </a>
-            <a
-              href="#paket-bundle"
-              className="min-h-[38px] inline-flex items-center rounded-full px-3 text-xs font-semibold text-[#4B607F] transition-colors hover:bg-[#0F3D91]/8 hover:text-[#0F3D91]"
+            <Link
+              href="/about"
+              className="min-h-[38px] inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3 text-xs font-semibold text-[#4B607F] transition-colors hover:bg-[#0F3D91]/8 hover:text-[#0F3D91]"
             >
-              {isEn ? 'Bundles' : 'Bundle'}
-            </a>
+              {isEn ? 'About' : 'Tentang'}
+            </Link>
           </nav>
 
-          <div className="relative w-64 xl:w-72">
+          <div className="relative w-56 xl:w-64">
             <label htmlFor="desktop-search" className="sr-only">
               {isEn
                 ? 'Search AI, design, or streaming subscriptions'
@@ -199,6 +198,25 @@ export const Navbar: React.FC<NavbarProps> = ({
               {totalItems}
             </span>
           </motion.button>
+
+          <Link
+            href={user ? '/orders' : '/login'}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[#0B1E3D] px-4 text-xs font-bold text-white transition-colors hover:bg-[#0F3D91]"
+          >
+            {user ? (
+              <>
+                <User className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
+                <span className="hidden max-w-[84px] truncate sm:inline">
+                  {user.name.split(' ')[0]}
+                </span>
+              </>
+            ) : (
+              <>
+                <LogIn className="h-3.5 w-3.5 text-[#38BDF8]" aria-hidden="true" />
+                <span className="hidden sm:inline">{isEn ? 'Sign In' : 'Masuk'}</span>
+              </>
+            )}
+          </Link>
         </div>
       </div>
 

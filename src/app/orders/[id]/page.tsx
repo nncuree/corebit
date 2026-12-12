@@ -35,7 +35,7 @@ function OrderDetailContent() {
 
   useEffect(() => {
     if (!justPaid) return
-    const t = window.setTimeout(() => setCheckingPhase('done'), 1800)
+    const t = window.setTimeout(() => setCheckingPhase('done'), 3000)
     return () => window.clearTimeout(t)
   }, [justPaid])
 
@@ -121,21 +121,26 @@ function OrderDetailContent() {
           </div>
         ) : (
           <div className="mt-5 space-y-5">
-            {/* Live Stock & Payment Status Banner */}
+            {/* Live 3-Second Stock Search Animation -> Result Card */}
             {checkingPhase === 'checking' ? (
-              <div className="flex items-center gap-3.5 rounded-[24px] border border-[#C5DCF7] bg-white p-5 shadow-xs">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[#E8F3FF] text-[#0F3D91]">
+              <div className="flex items-center gap-4 rounded-[24px] border border-[#0F3D91]/25 bg-white p-6 shadow-xs">
+                <span className="flex h-12 w-12 shrink-0 animate-pulse items-center justify-center rounded-full border-2 border-[#0F3D91] bg-[#EFF6FF] text-[#0F3D91]">
                   <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
                 </span>
                 <div>
-                  <p className="text-sm font-bold text-[#0B1E3D]">
-                    {isEn ? 'Verifying payment & checking stock...' : 'Memverifikasi pembayaran & mengecek stok…'}
+                  <p className="text-base font-extrabold text-[#0F3D91]">
+                    {isEn ? 'Searching available stock...' : 'Mencari stok tersedia…'}
                   </p>
-                  <p className="mt-0.5 text-xs text-[#526D91]">
+                  <p className="mt-1 text-xs text-[#526D91]">
                     {isEn
-                      ? 'Please wait a second while we prepare your order summary.'
-                      : 'Tunggu sebentar, sistem sedang menyiapkan detail pesananmu.'}
+                      ? 'System is verifying your payment and checking real-time stock availability.'
+                      : 'Sistem sedang memverifikasi pembayaran dan mengecek ketersediaan stok untuk pesananmu.'}
                   </p>
+                  <div className="mt-3 flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 animate-bounce rounded-full bg-[#0F3D91] [animation-delay:0ms]" />
+                    <span className="h-2.5 w-2.5 animate-bounce rounded-full bg-[#0F3D91] [animation-delay:150ms]" />
+                    <span className="h-2.5 w-2.5 animate-bounce rounded-full bg-[#0F3D91] [animation-delay:300ms]" />
+                  </div>
                 </div>
               </div>
             ) : order.status === 'APPROVED' ? (
@@ -269,6 +274,13 @@ function OrderDetailContent() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
+                <Link
+                  href="/balance"
+                  className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-[#0F3D91]/25 bg-[#F2F6FC] px-4 text-xs font-bold text-[#0F3D91] hover:bg-[#E0F2FE]"
+                >
+                  <Wallet className="h-3.5 w-3.5" aria-hidden="true" />
+                  {isEn ? 'View Balance' : 'Lihat Saldo'}
+                </Link>
                 <button
                   type="button"
                   onClick={() => void handleCopyReceipt()}
